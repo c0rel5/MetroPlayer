@@ -1,6 +1,21 @@
 package com.metroplayer.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -107,18 +122,53 @@ private fun Tile(
     label: String,
     onClick: () -> Unit,
     enter: Int = -1,
+    modifier: Modifier = Modifier,
     top: @Composable () -> Unit
 ) {
     Box(
-        Modifier
+        modifier
             .size(w, h)
             .metroEnter(enter, stepMs = 60)
             .metroPress(tilt = true, onClick = onClick)
             .skinBg(color)
+            .snowCap()
             .padding(12.dp)
     ) {
         Box(Modifier.align(Alignment.TopStart)) { top() }
         MText(label, 16, Modifier.align(Alignment.BottomStart), FontWeight.SemiBold, Color.White, maxLines = 2)
+    }
+}
+
+/** Подсказка со стрелкой, которая «покачивается» над плиткой. Нажатие закрывает её. */
+@Composable
+private fun HintBubble(text: String, onDismiss: () -> Unit) {
+    val c = Metro.colors
+    val bob by rememberInfiniteTransition(label = "hintBob").animateFloat(
+        initialValue = 0f,
+        targetValue = 8f,
+        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bob"
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.background(c.fg).padding(horizontal = 20.dp, vertical = 10.dp)) {
+            MText(text, 20, color = c.bg, weight = FontWeight.SemiBold)
+        }
+        val arrow = c.fg
+        Canvas(Modifier.size(26.dp, 13.dp).offset(y = bob.dp)) {
+            val p = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width / 2f, size.height)
+                close()
+            }
+            drawPath(p, arrow)
+        }
     }
 }
 
@@ -214,6 +264,20 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
     val store = app.store
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val toggleSnow = rememberSnowToggle(store)
+
+    // Подсказка после мастера настройки: экран сам прокручивается вниз и показывает, где «все треки»
+    val showHint = store.tracksHint && repo.loaded && repo.tracks.isNotEmpty()
+    LaunchedEffect(showHint) {
+        if (showHint) {
+            delay(900)
+            scroll.animateScrollTo(scroll.maxValue, tween(1300, easing = FastOutSlowInEasing))
+            delay(8000)
+            store.dismissTracksHint()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { if (store.tracksHint) store.dismissTracksHint() } }
 
     val radio = {
         val all = repo.tracks
@@ -246,11 +310,17 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = 24.dp)
             ) {
                 MText("МОЯ КОЛЛЕКЦИЯ", 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
-                MText("музыка", 54, Modifier.padding(top = 4.dp, bottom = 12.dp), lh = 1.1f)
+                MText(
+                    "музыка", 54,
+                    Modifier
+                        .padding(top = 4.dp, bottom = 12.dp)
+                        .pointerInput(Unit) { detectTapGestures(onLongPress = { toggleSnow() }) },
+                    lh = 1.1f
+                )
                 if (!repo.loaded) {
                     MetroProgressDots(Modifier.padding(bottom = 12.dp))
                 } else if (repo.tracks.isEmpty()) {
@@ -297,8 +367,20 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
                             }
                         }
                     }
-                    Tile(shade1, wide, tile, "все треки · ${repo.tracks.size}", { push(Screen.AllTracks) }, 9) {
-                        MetroIcon(Ic.NOTE, 44.dp, Color.White)
+                    Column {
+                        AnimatedVisibility(
+                            visible = showHint,
+                            enter = expandVertically(tween(350)) + fadeIn(tween(350)),
+                            exit = shrinkVertically(tween(250)) + fadeOut(tween(200))
+                        ) {
+                            HintBubble("все треки тут") { store.dismissTracksHint() }
+                        }
+                        Tile(shade1, wide, tile, "все треки · ${repo.tracks.size}", {
+                            store.dismissTracksHint()
+                            push(Screen.AllTracks)
+                        }, 9) {
+                            MetroIcon(Ic.NOTE, 44.dp, Color.White)
+                        }
                     }
                 }
                 Spacer(Modifier.height(96.dp))

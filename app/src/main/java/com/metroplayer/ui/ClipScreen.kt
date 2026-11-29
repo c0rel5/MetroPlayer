@@ -123,7 +123,7 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
         Spacer(Modifier.height(12.dp))
         OptionGroup(
             "фон",
-            listOf("размытая обложка" to 0, "цвет акцента" to 1),
+            listOf("чёрный (Metro)" to 0, "цвет акцента" to 1, "размытая обложка" to 2),
             bgStyle,
             Modifier.padding(bottom = 16.dp)
         ) { bgStyle = it }
@@ -150,7 +150,7 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
                             startMs = safeStart,
                             lengthMs = minOf(lengthMs, track.durationMs),
                             withLyrics = withLyrics && hasLyrics,
-                            blurBackground = bgStyle == 0,
+                            background = bgStyle,
                             accent = c.accent.toArgb()
                         )
                         result = ClipMaker.make(ctx, track, lyricsData, app.lyrics.offset(trackId), opt) { progress = it }

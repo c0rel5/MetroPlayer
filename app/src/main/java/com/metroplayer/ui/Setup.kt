@@ -93,7 +93,7 @@ fun SetupWizard(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) 
                 } else {
                     MText(
                         "пропустить", 18,
-                        Modifier.metroPress(onClick = { store.finishSetup() }).padding(vertical = 10.dp, horizontal = 4.dp),
+                        Modifier.metroPress(onClick = { store.finishSetup(false) }).padding(vertical = 10.dp, horizontal = 4.dp),
                         color = c.subtle
                     )
                 }
@@ -117,7 +117,7 @@ fun SetupWizard(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) 
                     20,
                     Modifier
                         .metroPress(onClick = {
-                            if (page >= SETUP_PAGES - 1) store.finishSetup() else page++
+                            if (page >= SETUP_PAGES - 1) store.finishSetup(true) else page++
                         })
                         .skinBorder(2.dp, c.fg)
                         .padding(horizontal = 28.dp, vertical = 12.dp)

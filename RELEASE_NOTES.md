@@ -1,8 +1,13 @@
-## Metro Player 2.9
+## Metro Player 2.10
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
 
-### New in 2.9
+### New in 2.10
+- **Video clips in Metro style.** The clip now looks like the app: a square cover tile with live tiles beside it (a note and the song time), a big title, the artist in the accent color, and karaoke lyrics. The active line glides into place and its words fill in left to right exactly in time with the music. The cover, tiles and title slide in like screens do in the app. Three backgrounds: black, accent color or blurred cover. Without lyrics you get an animated bar visualizer instead.
+- **A hint after the setup wizard.** When setup is finished, the home screen scrolls down on its own and a bouncing arrow shows where *all tracks* is.
+- **A small winter surprise** is hidden somewhere in the app. ❄
+
+### 2.9 · New
 - **Video clips of songs.** Now Playing → "···" → *video clip…*: pick a 10 to 30 second part of the track and get a vertical 720×1280 video with the cover art, title, artist, the song's audio and synced lyrics gliding in time with the music. Choose a blurred-cover or accent-color background. The video is saved to *Movies/MetroPlayer* (Android 10+) and can be shared right away.
 - **Setup wizard.** On a fresh install the app now starts with a short Windows-style setup: look, home screen tiles, player features and music access. It is not shown when you simply update from an older version, and you can run it again from Settings.
 - **New statistics icon.** The statistics tile now has a pie-chart icon.

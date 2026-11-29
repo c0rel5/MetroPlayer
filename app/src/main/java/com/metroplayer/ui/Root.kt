@@ -3,6 +3,7 @@ package com.metroplayer.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -53,19 +54,25 @@ fun MetroRoot(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) {
         LaunchedEffect(Unit) { app.player.connect() }
         LaunchedEffect(granted) { if (granted) app.repo.load() }
 
+        val snow = remember { SnowHolder() }
+        LaunchedEffect(store.snow) { if (!store.snow) snow.amount = 0f }
+
         val bgBrush = c.bgBrush
-        Box(
-            Modifier
-                .fillMaxSize()
-                .then(if (bgBrush != null) Modifier.background(bgBrush) else Modifier.background(c.bg))
-                .statusBarsPadding()
-        ) {
-            if (!store.setupDone) {
-                SetupWizard(app, granted, requestPermission)
-            } else if (granted) {
-                Navigator(app)
-            } else {
-                PermissionScreen(requestPermission)
+        CompositionLocalProvider(LocalSnow provides snow) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (bgBrush != null) Modifier.background(bgBrush) else Modifier.background(c.bg))
+                    .statusBarsPadding()
+            ) {
+                if (!store.setupDone) {
+                    SetupWizard(app, granted, requestPermission)
+                } else if (granted) {
+                    Navigator(app)
+                } else {
+                    PermissionScreen(requestPermission)
+                }
+                if (store.snow && store.setupDone) SnowOverlay(snow)
             }
         }
     }

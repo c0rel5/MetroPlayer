@@ -29,9 +29,28 @@ class Store(context: Context) {
         return prefs.getBoolean("setupDone", true)
     }
 
-    fun finishSetup() {
+    /** После мастера один раз показывается подсказка, где лежат «все треки». */
+    var tracksHint by mutableStateOf(prefs.getBoolean("tracksHint", false))
+        private set
+
+    fun finishSetup(showHint: Boolean = true) {
         setupDone = true
-        prefs.edit().putBoolean("setupDone", true).apply()
+        tracksHint = showHint
+        prefs.edit().putBoolean("setupDone", true).putBoolean("tracksHint", showHint).apply()
+    }
+
+    fun dismissTracksHint() {
+        tracksHint = false
+        prefs.edit().putBoolean("tracksHint", false).apply()
+    }
+
+    // пасхалка: снег
+    var snow by mutableStateOf(prefs.getBoolean("snow", false))
+        private set
+
+    fun chooseSnow(v: Boolean) {
+        snow = v
+        prefs.edit().putBoolean("snow", v).apply()
     }
 
     /** Запустить мастер настройки заново (кнопка в настройках). */

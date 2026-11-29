@@ -43,12 +43,14 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.sin
 
 class ClipOptions(
     val startMs: Long,
     val lengthMs: Long,
     val withLyrics: Boolean,
-    val blurBackground: Boolean,
+    /** 0 — чёрный фон, 1 — цвет акцента, 2 — размытая обложка */
+    val background: Int,
     val accent: Int
 )
 
@@ -85,7 +87,7 @@ object ClipMaker {
             val cover = loadCoverBitmap(app, track)
             val renderer = FrameRenderer(
                 app, track, cover, if (opt.withLyrics) lyrics else null,
-                lyricsShiftMs, opt.startMs, length, opt.accent, opt.blurBackground
+                lyricsShiftMs, opt.startMs, length, opt.accent, opt.background
             )
 
             // 1) картинка: 0 … 70 %
@@ -472,6 +474,22 @@ object ClipMaker {
 
     /* ───────────────────────── отрисовка кадров ───────────────────────── */
 
+    private fun ease(x: Float): Float {
+        val u = 1f - x.coerceIn(0f, 1f)
+        return 1f - u * u * u
+    }
+
+    private fun clock(ms: Long): String {
+        val s = (ms / 1000).coerceAtLeast(0)
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+
+    /**
+     * Кадр в стиле Metro: подпись заглавными, квадратная обложка и живые плитки (нота и время),
+     * крупное название, исполнитель цветом акцента и караоке-строки: они плывут вверх, а слова
+     * закрашиваются слева направо точно по времени строки. «Входят» плитки и заголовок так же,
+     * как открываются экраны в приложении.
+     */
     private class FrameRenderer(
         context: Context,
         private val track: Track,
@@ -480,9 +498,14 @@ object ClipMaker {
         private val lyricsShiftMs: Long,
         private val startMs: Long,
         private val totalMs: Long,
-        private val accent: Int,
-        private val blurBackground: Boolean
+        accentRaw: Int,
+        private val background: Int          // 0 — чёрный, 1 — цвет акцента, 2 — размытая обложка
     ) {
+        private val accent = accentRaw or (0xFF shl 24)
+        private val onAccent = background == 1
+        private val highlight = if (onAccent) Color.WHITE else accent
+        private val marginX = 60f
+
         private val regular: Typeface = try {
             context.resources.getFont(R.font.segoe_ui_unicode)
         } catch (e: Exception) {
@@ -492,72 +515,143 @@ object ClipMaker {
 
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = bold; textSize = 22f; letterSpacing = 0.22f; color = highlight
+        }
+        private val captionDimPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = bold; textSize = 22f; letterSpacing = 0.22f; color = Color.WHITE; alpha = 120; textAlign = Paint.Align.RIGHT
+        }
         private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bold; textSize = 46f; color = Color.WHITE; textAlign = Paint.Align.CENTER
+            typeface = regular; textSize = 66f; color = Color.WHITE
         }
         private val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = regular; textSize = 32f; color = Color.WHITE; alpha = 200; textAlign = Paint.Align.CENTER
+            typeface = regular; textSize = 34f; color = highlight
         }
-        private val linePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bold; textSize = 46f; color = Color.WHITE
+        private val dimLine = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = regular; textSize = 52f; color = Color.WHITE
         }
-        private val smallPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = regular; textSize = 24f; color = Color.WHITE; alpha = 140; textAlign = Paint.Align.CENTER
+        private val brightLine = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = regular; textSize = 52f; color = Color.WHITE
         }
+        private val tileBig = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = bold; textSize = 52f; color = Color.WHITE; textAlign = Paint.Align.CENTER
+        }
+        private val tileSmall = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = regular; textSize = 22f; color = Color.WHITE; alpha = 170; textAlign = Paint.Align.CENTER
+        }
+        private val noteGlyph = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = bold; textSize = 110f; color = Color.WHITE; textAlign = Paint.Align.CENTER
+        }
+        private val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = regular; textSize = 22f; color = Color.WHITE; alpha = 130
+        }
+        private val footerRight = TextPaint(footerPaint).apply { textAlign = Paint.Align.RIGHT }
+
         private val tiny: Bitmap? = cover?.let { Bitmap.createScaledBitmap(it, 24, 24, true) }
-        private val gradient = Paint().apply {
-            val dark = Color.rgb((Color.red(accent) * 0.22f).toInt(), (Color.green(accent) * 0.22f).toInt(), (Color.blue(accent) * 0.22f).toInt())
-            shader = LinearGradient(0f, 0f, 0f, H.toFloat(), accent or (0xFF shl 24), dark, Shader.TileMode.CLAMP)
-        }
-        private val lineLayouts = HashMap<Int, StaticLayout>()
         private val hasLines = lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty()
 
-        fun draw(c: Canvas, tMs: Long) {
-            // фон
-            if (blurBackground && tiny != null) {
-                c.drawBitmap(tiny, null, Rect(0, 0, W, H), bitmapPaint)
-                fill.shader = null
-                fill.color = Color.argb(150, 0, 0, 0)
-                c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), fill)
-            } else {
-                c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), gradient)
-            }
+        private val titleLayout: StaticLayout = StaticLayout.Builder
+            .obtain(track.title, 0, track.title.length, titlePaint, W - 120)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setMaxLines(2)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+        private val artistText = TextUtils.ellipsize(track.artist, artistPaint, (W - 120).toFloat(), TextUtils.TruncateAt.END).toString()
+        private val dimCache = HashMap<Int, StaticLayout>()
+        private val brightCache = HashMap<Int, StaticLayout>()
 
-            // обложка
-            val cs = if (hasLines) 440f else 580f
-            val left = (W - cs) / 2f
-            val top = if (hasLines) 110f else 190f
-            drawCover(c, left, top, cs)
+        fun draw(c: Canvas, tMs: Long) {
+            val t = tMs / 1000f
+            drawBackground(c)
+
+            // подписи сверху
+            c.drawText("СЕЙЧАС ИГРАЕТ", marginX, 92f, captionPaint)
+            c.drawText("METRO PLAYER", W - marginX, 92f, captionDimPaint)
+
+            // обложка «раскрывается» от левого края, плитки заезжают справа
+            val coverTop = 140f
+            val coverSize = 420f
+            c.save()
+            c.scale(ease(t / 0.55f).coerceAtLeast(0.001f), 1f, marginX, coverTop + coverSize / 2f)
+            drawCoverTile(c, marginX, coverTop, coverSize)
+            c.restore()
+
+            val tileX = marginX + coverSize + 10f
+            val tileW = W - marginX - tileX
+            val tileH = (coverSize - 10f) / 2f
+            val tileA = if (onAccent) Color.argb(70, 0, 0, 0) else accent
+            val tileB = if (onAccent) Color.argb(120, 0, 0, 0) else Color.rgb(38, 38, 38)
+
+            val dx1 = (1f - ease((t - 0.12f) / 0.5f)) * 260f
+            fill.shader = null
+            fill.color = tileA
+            c.drawRect(tileX + dx1, coverTop, tileX + dx1 + tileW, coverTop + tileH, fill)
+            c.drawText("♪", tileX + dx1 + tileW / 2f, coverTop + tileH / 2f + 36f, noteGlyph)
+
+            val dx2 = (1f - ease((t - 0.24f) / 0.5f)) * 260f
+            val y2 = coverTop + tileH + 10f
+            fill.color = tileB
+            c.drawRect(tileX + dx2, y2, tileX + dx2 + tileW, y2 + tileH, fill)
+            c.drawText(clock(startMs + tMs), tileX + dx2 + tileW / 2f, y2 + tileH / 2f + 6f, tileBig)
+            c.drawText("из " + clock(track.durationMs), tileX + dx2 + tileW / 2f, y2 + tileH / 2f + 44f, tileSmall)
 
             // название и исполнитель
-            var y = top + cs + 74f
-            c.drawText(TextUtils.ellipsize(track.title, titlePaint, (W - 100).toFloat(), TextUtils.TruncateAt.END).toString(), W / 2f, y, titlePaint)
-            y += 50f
-            c.drawText(TextUtils.ellipsize(track.artist, artistPaint, (W - 100).toFloat(), TextUtils.TruncateAt.END).toString(), W / 2f, y, artistPaint)
+            val e = ease((t - 0.3f) / 0.5f)
+            val tx = marginX + (1f - e) * 140f
+            val titleTop = 620f
+            titlePaint.alpha = (e * 255).toInt()
+            c.save()
+            c.translate(tx, titleTop)
+            titleLayout.draw(c)
+            c.restore()
+            val artistY = titleTop + titleLayout.height + 46f
+            artistPaint.alpha = (e * 255).toInt()
+            c.drawText(artistText, tx, artistY, artistPaint)
 
-            if (hasLines) drawLyrics(c, tMs)
+            // нижняя часть: строки текста или заставка из столбиков
+            val zoneTop = (artistY + 36f).coerceAtLeast(820f)
+            val zoneBottom = H - 150f
+            if (hasLines) drawLyrics(c, tMs, zoneTop, zoneBottom) else drawBars(c, t, zoneTop, zoneBottom)
 
-            // полоса прогресса и подпись
-            val x0 = 70f
-            val x1 = W - 70f
-            val yb = H - 150f
-            fill.shader = null
-            fill.color = Color.argb(90, 255, 255, 255)
-            c.drawRect(x0, yb, x1, yb + 5f, fill)
-            fill.color = Color.WHITE
-            c.drawRect(x0, yb, x0 + (x1 - x0) * (tMs / totalMs.toFloat()).coerceIn(0f, 1f), yb + 5f, fill)
-            c.drawText("Metro Player", W / 2f, H - 72f, smallPaint)
+            // прогресс отрывка
+            val x1 = W - marginX
+            val yb = H - 118f
+            fill.color = Color.argb(70, 255, 255, 255)
+            c.drawRect(marginX, yb, x1, yb + 5f, fill)
+            fill.color = highlight
+            c.drawRect(marginX, yb, marginX + (x1 - marginX) * (tMs / totalMs.toFloat()).coerceIn(0f, 1f), yb + 5f, fill)
+            c.drawText(clock(tMs), marginX, yb + 40f, footerPaint)
+            c.drawText(clock(totalMs), x1, yb + 40f, footerRight)
 
             // появление и затухание
-            val fade = (tMs / 350f).coerceIn(0f, 1f) * ((totalMs - tMs) / 500f).coerceIn(0f, 1f)
+            val fade = (tMs / 200f).coerceIn(0f, 1f) * ((totalMs - tMs) / 500f).coerceIn(0f, 1f)
             if (fade < 1f) {
                 fill.color = Color.argb(((1f - fade) * 255).toInt(), 0, 0, 0)
                 c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), fill)
             }
         }
 
-        private fun drawCover(c: Canvas, left: Float, top: Float, size: Float) {
-            val rect = RectF(left, top, left + size, top + size)
+        private fun drawBackground(c: Canvas) {
+            fill.shader = null
+            when {
+                background == 1 -> {
+                    fill.color = accent
+                    c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), fill)
+                }
+                background == 2 && tiny != null -> {
+                    c.drawBitmap(tiny, null, Rect(0, 0, W, H), bitmapPaint)
+                    fill.color = Color.argb(185, 0, 0, 0)
+                    c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), fill)
+                }
+                else -> {
+                    fill.color = Color.rgb(8, 8, 8)
+                    c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), fill)
+                }
+            }
+        }
+
+        /** Квадратная обложка (в Metro углы не скругляют). Если обложки нет — плитка цвета акцента с нотой. */
+        private fun drawCoverTile(c: Canvas, left: Float, top: Float, size: Float) {
             if (cover != null) {
                 val shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                 val scale = size / min(cover.width, cover.height).toFloat()
@@ -566,59 +660,107 @@ object ClipMaker {
                 m.postTranslate(left - (cover.width * scale - size) / 2f, top - (cover.height * scale - size) / 2f)
                 shader.setLocalMatrix(m)
                 fill.shader = shader
-                c.drawRoundRect(rect, 22f, 22f, fill)
+                c.drawRect(left, top, left + size, top + size, fill)
                 fill.shader = null
             } else {
                 fill.shader = null
-                fill.color = accent or (0xFF shl 24)
-                c.drawRoundRect(rect, 22f, 22f, fill)
-                val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    typeface = bold; textSize = size * 0.5f; color = Color.WHITE; textAlign = Paint.Align.CENTER
-                }
+                fill.color = if (onAccent) Color.argb(90, 0, 0, 0) else accent
+                c.drawRect(left, top, left + size, top + size, fill)
+                val p = TextPaint(noteGlyph).apply { textSize = size * 0.5f }
                 c.drawText("♪", left + size / 2f, top + size * 0.68f, p)
             }
         }
 
-        private fun layoutFor(k: Int, text: String): StaticLayout =
-            lineLayouts.getOrPut(k) {
-                StaticLayout.Builder.obtain(text, 0, text.length, linePaint, W - 140)
-                    .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                    .setMaxLines(3)
+        private fun layoutFor(cache: HashMap<Int, StaticLayout>, paint: TextPaint, k: Int, text: String): StaticLayout =
+            cache.getOrPut(k) {
+                StaticLayout.Builder.obtain(text, 0, text.length, paint, W - 120)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setMaxLines(2)
                     .setEllipsize(TextUtils.TruncateAt.END)
                     .build()
             }
 
-        /** Строки плавно «плывут»: активная в центре, соседние меньше и бледнее. */
-        private fun drawLyrics(c: Canvas, tMs: Long) {
+        /** Караоке: активная строка плывёт на место, слова закрашиваются слева направо за время строки. */
+        private fun drawLyrics(c: Canvas, tMs: Long, zoneTop: Float, zoneBottom: Float) {
             val lines = lyrics!!.lines
             val pos = tMs + startMs + lyricsShiftMs
             val idx = lines.indexOfLast { it.timeMs <= pos }
-            var s = idx.toFloat()
-            if (idx < 0) {
-                s = -1f
-            } else {
+            var s = if (idx < 0) -1f else idx.toFloat()
+            if (idx >= 0) {
                 val dt = pos - lines[idx].timeMs
-                if (dt < 380L) {
-                    val p = (dt / 380f).coerceIn(0f, 1f)
+                if (dt < 420L) {
+                    val p = (dt / 420f).coerceIn(0f, 1f)
                     s = (idx - 1) + p * p * (3f - 2f * p)
                 }
             }
-            val centerY = 1010f
-            val slot = 122f
-            for (k in floor(s).toInt() - 2..ceil(s).toInt() + 2) {
+            val slot = 134f
+            val baseY = zoneTop + 56f
+            c.save()
+            c.clipRect(0f, zoneTop, W.toFloat(), zoneBottom)
+            for (k in floor(s).toInt() - 1..ceil(s).toInt() + 3) {
                 if (k !in lines.indices) continue
                 val d = k - s
-                val ad = abs(d)
-                val alpha = (1f - 0.42f * ad).coerceIn(0.16f, 1f)
-                val scale = (1f - 0.13f * ad).coerceIn(0.7f, 1f)
-                val layout = layoutFor(k, lines[k].text.ifEmpty { "♪" })
-                linePaint.alpha = (alpha * 255).toInt()
+                val y = baseY + d * slot
+                val text = lines[k].text.ifEmpty { "♪" }
+                val dim = layoutFor(dimCache, dimLine, k, text)
+                val near = (1f - abs(d)).coerceIn(0f, 1f)
+                val scale = 0.9f + 0.1f * near
+                val stateAlpha = if (k < idx) 0.26f else 0.5f
+                dimLine.alpha = (255 * stateAlpha * (1f - 0.18f * min(abs(d), 2f))).toInt()
                 c.save()
-                c.translate(W / 2f, centerY + d * slot)
-                c.scale(scale, scale)
-                c.translate(-layout.width / 2f, -layout.height / 2f)
-                layout.draw(c)
+                c.translate(marginX, y)
+                c.scale(scale, scale, 0f, 0f)
+                dim.draw(c)
+                if (k == idx) {
+                    val bright = layoutFor(brightCache, brightLine, k, text)
+                    val start = lines[k].timeMs
+                    val end = lines.getOrNull(k + 1)?.timeMs ?: (start + 5000L)
+                    val dur = min(end - start, 8000L).coerceAtLeast(600L)
+                    val f = ((pos - start) / dur.toFloat()).coerceIn(0f, 1f)
+                    var total = 0f
+                    for (li in 0 until bright.lineCount) total += bright.getLineRight(li) - bright.getLineLeft(li)
+                    var done = 0f
+                    brightLine.alpha = 255
+                    for (li in 0 until bright.lineCount) {
+                        val l = bright.getLineLeft(li)
+                        val w = (bright.getLineRight(li) - l).coerceAtLeast(1f)
+                        val filled = ((f * total - done) / w).coerceIn(0f, 1f)
+                        done += w
+                        if (filled > 0f) {
+                            c.save()
+                            c.clipRect(l, bright.getLineTop(li).toFloat(), l + w * filled, bright.getLineBottom(li).toFloat())
+                            bright.draw(c)
+                            c.restore()
+                        }
+                    }
+                }
                 c.restore()
+                // цветной маркер слева от активной строки
+                if (near > 0.02f) {
+                    fill.shader = null
+                    fill.color = highlight
+                    fill.alpha = (255 * near).toInt()
+                    c.drawRect(marginX - 24f, y + 8f, marginX - 16f, y + dim.height * scale - 8f, fill)
+                    fill.alpha = 255
+                }
+            }
+            c.restore()
+        }
+
+        /** Если текста нет: ряд столбиков, как на экране «сейчас играет». */
+        private fun drawBars(c: Canvas, t: Float, zoneTop: Float, zoneBottom: Float) {
+            val n = 20
+            val bw = 22f
+            val gap = 8f
+            val h = zoneBottom - zoneTop - 30f
+            fill.shader = null
+            fill.color = highlight
+            for (i in 0 until n) {
+                val a = 0.5f + 0.5f * sin(t * (2.2f + i * 0.31f) + i * 1.7f)
+                val b = 0.6f + 0.4f * sin(t * 0.9f + i * 0.5f)
+                val bh = 24f + (h - 24f) * a * b
+                val x = marginX + i * (bw + gap)
+                c.drawRect(x, zoneBottom - 10f - bh, x + bw, zoneBottom - 10f, fill)
             }
         }
     }

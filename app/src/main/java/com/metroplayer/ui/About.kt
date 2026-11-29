@@ -1,6 +1,8 @@
 package com.metroplayer.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -136,9 +138,11 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
     val accentDark = lerp(accent, Color.Black, 0.25f)
     val accentDeep = lerp(accent, Color.Black, 0.45f)
 
+    val toggleSnow = rememberSnowToggle(store)
     Column(
         Modifier
             .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { toggleSnow() }) }
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)

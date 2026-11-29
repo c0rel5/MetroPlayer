@@ -716,7 +716,7 @@ fun MiniPlayerBar(
 ) {
     val st = app.player.state
     val cur = st.current
-    Column(Modifier.fillMaxWidth().skinBar().navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().skinBar().snowCap(10.dp).navigationBarsPadding()) {
         Row(
             Modifier
                 .fillMaxWidth()
