@@ -681,11 +681,21 @@ fun TrackListScreen(
             }
             if (tracks.isEmpty()) {
                 EmptyHint(if (searching && q.isNotEmpty()) "ничего не найдено" else "здесь пока пусто")
-            } else if (alphabetical) {
-                JumpLazyList(tracks, { it.title }, row = rowFor)
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    itemsIndexed(tracks) { i, t -> rowFor(i, t) }
+                // При смене формата список собирается заново с чистым набором «уже влетевших» строк:
+                // строки снова влетают каскадом, а прокрутка начинается сверху.
+                androidx.compose.runtime.key(activeFormat) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalEnterPlayed provides remember { mutableSetOf<Int>() }
+                    ) {
+                        if (alphabetical) {
+                            JumpLazyList(tracks, { it.title }, row = rowFor)
+                        } else {
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                itemsIndexed(tracks) { i, t -> rowFor(i, t) }
+                            }
+                        }
+                    }
                 }
             }
         }

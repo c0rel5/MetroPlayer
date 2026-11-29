@@ -27,11 +27,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -103,31 +103,33 @@ private fun FlipTile(
 }
 
 /**
- * Значок Discord в стиле Metro: плоское «облачко чата» с хвостиком и вырезанными квадратными глазами и улыбкой.
- * Глаза и рот вырезаны из формы (а не нарисованы другим цветом), поэтому значок одинаково выглядит
- * на плитке любого цвета и с прозрачностью. Рисуется кодом, без картинок.
+ * Значок Discord в стиле Metro: контурное «окно чата» с прямыми углами (как контурные значки Windows Phone)
+ * и знаком канала «#» внутри. Рисуется кодом, без картинок; цвет задаётся [tint].
  */
 @Composable
 private fun DiscordGlyph(modifier: Modifier = Modifier, size: Dp = 56.dp, tint: Color = Color.White) {
     androidx.compose.foundation.Canvas(modifier.size(size, size * 0.86f)) {
         val w = this.size.width
         val h = this.size.height
-        val bubble = Path().apply {
-            addRoundRect(RoundRect(w * 0.03f, h * 0.04f, w * 0.97f, h * 0.80f, CornerRadius(w * 0.17f)))
-        }
-        val tail = Path().apply {
-            moveTo(w * 0.16f, h * 0.74f)
-            lineTo(w * 0.16f, h * 0.98f)
-            lineTo(w * 0.42f, h * 0.76f)
+        val t = w * 0.075f
+        val frame = Path().apply {
+            moveTo(w * 0.04f, h * 0.04f)
+            lineTo(w * 0.96f, h * 0.04f)
+            lineTo(w * 0.96f, h * 0.76f)
+            lineTo(w * 0.46f, h * 0.76f)
+            lineTo(w * 0.20f, h * 0.97f)
+            lineTo(w * 0.20f, h * 0.76f)
+            lineTo(w * 0.04f, h * 0.76f)
             close()
         }
-        val shape = Path.combine(PathOperation.Union, bubble, tail)
-        val holes = Path().apply {
-            addRect(Rect(w * 0.27f, h * 0.27f, w * 0.39f, h * 0.49f))
-            addRect(Rect(w * 0.61f, h * 0.27f, w * 0.73f, h * 0.49f))
-            addRect(Rect(w * 0.33f, h * 0.57f, w * 0.67f, h * 0.63f))
-        }
-        drawPath(Path.combine(PathOperation.Difference, shape, holes), tint)
+        drawPath(frame, tint, style = Stroke(width = t, join = StrokeJoin.Miter, miter = 8f))
+        val k = w * 0.06f
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(tint, Offset(w * x1, h * y1), Offset(w * x2, h * y2), k, StrokeCap.Butt)
+        line(0.44f, 0.18f, 0.37f, 0.62f)
+        line(0.64f, 0.18f, 0.57f, 0.62f)
+        line(0.28f, 0.32f, 0.74f, 0.32f)
+        line(0.26f, 0.49f, 0.72f, 0.49f)
     }
 }
 
@@ -298,35 +300,30 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
                 Toast.makeText(ctx, "не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
             }
         }
+        // Квадратная плитка того же размера, что и маленькие плитки вверху экрана
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+            val side = (maxWidth - 6.dp) / 2
             FlipTile(
-                maxWidth, maxWidth * 0.40f, Color(0xFF5865F2), 4200, 600,
+                side, side, Color(0xFF5865F2), 4200, 600,
                 listOf(
                     {
-                        // 1: крупный значок слева, название и подпись справа
-                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                            DiscordGlyph(size = 84.dp)
-                            Spacer(Modifier.width(18.dp))
-                            Column {
-                                MText("Discord", 40, color = Color.White, lh = 1f, maxLines = 1)
-                                MText("сервер проекта", 16, Modifier.padding(top = 2.dp), FontWeight.SemiBold, Color.White.copy(alpha = 0.85f), maxLines = 1)
-                            }
-                        }
+                        // 1: крупный значок и подпись, как на плитках Metro
+                        DiscordGlyph(Modifier.align(Alignment.TopStart), size = 76.dp)
+                        Label("Discord · сервер проекта")
                     },
                     {
-                        // 2: большой полупрозрачный значок-«водяной знак» за текстом
+                        // 2: большой полупрозрачный значок за текстом
                         DiscordGlyph(
-                            Modifier.align(Alignment.CenterEnd).offset(x = 30.dp, y = 8.dp),
-                            size = 170.dp, tint = Color.White.copy(alpha = 0.16f)
+                            Modifier.align(Alignment.BottomEnd).offset(x = 22.dp, y = 22.dp),
+                            size = 130.dp, tint = Color.White.copy(alpha = 0.18f)
                         )
-                        Big("общаемся")
-                        Label("ищем баги, делимся идеями")
+                        MText("Discord", 32, Modifier.align(Alignment.TopStart), color = Color.White, lh = 1f, maxLines = 1)
+                        Label("общаемся и ищем баги")
                     },
                     {
                         // 3: призыв нажать
-                        Big("зайти →")
-                        Label("нажмите на плитку, чтобы открыть сервер")
-                        DiscordGlyph(Modifier.align(Alignment.TopEnd), size = 34.dp)
+                        MText("зайти →", 36, Modifier.align(Alignment.TopStart), color = Color.White, lh = 1f, maxLines = 1)
+                        Label("нажмите, чтобы открыть сервер")
                     }
                 ),
                 onClick = openDiscord

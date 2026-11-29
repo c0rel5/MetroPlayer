@@ -1,12 +1,13 @@
-## Metro Player 2.11.2
+## Metro Player 2.11.3
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
 
-### 2.11.2 · Fixed
+### 2.11.3 · Fixed
 - **Cover no longer shrinks and grows when you swipe back to *now playing*.** The bottom bar used to take height from the page while you were on queue/history/lyrics, so the cover was laid out small and then jumped to full size. The bar now lies on top of the pages and nothing is resized.
 - **Smoother, no more FPS drops.** Screen transitions and list rows no longer create a full-screen off-screen buffer for the fade. Rows drop their extra layer as soon as they have landed.
 - **List animations are back while scrolling.** Rows further down a long list (after the first screenful) now slide in from the side as they appear, quickly and without the 3D turn. They still don't replay when you scroll back.
-- **New Discord tile and icon.** A flat Metro-style chat-bubble icon with cut-out eyes and smile, a wider tile and three nicer faces.
+- **Animations when you switch the file format.** Picking another format in a track list now replays the rows flying in.
+- **New Discord tile and icon.** A square tile like the others in *about*, with a flat Metro outline chat-window icon with a "#" and three faces.
 
 ### 2.11.1 · Fixed
 - **Entry animations no longer stop working.** Tiles and rows used to fly in only the first time and then never again. Now they fly in every time you open a screen, and every time you swipe to a tab (queue, history), one after another. Scrolling a list does not replay them.
