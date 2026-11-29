@@ -1,6 +1,13 @@
-## Metro Player 2.11.1
+## Metro Player 2.11.3
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.11.3 · Fixed
+- **Tiles no longer shrink while you scroll.** On the home screen a tile used to squeeze the moment a finger touched it and bounce back when the scroll started. Now the press effect appears only if you really hold the tile (and a quick tap still gives a short flash).
+
+### 2.11.2 · Fixed
+- **Tab swiping works again and no longer lowers FPS.** The previous version started a timer and an animation for every list row, which made rows stay dim and shifted after the page had already arrived, and slowed the whole app down. Now the animation depends only on your finger: the page slides in, its rows catch up one after another from top to bottom, and everything stops perfectly in place. It plays on every swipe. The neighbouring tabs are no longer kept alive in the background.
+- **A new Discord tile.** A wide tile with the real Discord logo, a big title and a caption. It flips between three faces and opens the project server on tap.
 
 ### 2.11.1 · Fixed
 - **Entry animations no longer stop working.** Tiles and rows used to fly in only the first time and then never again. Now they fly in every time you open a screen, and every time you swipe to a tab (queue, history), one after another. Scrolling a list does not replay them.

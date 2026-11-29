@@ -99,6 +99,7 @@ import com.metroplayer.MetroApp
 import com.metroplayer.data.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -204,9 +205,22 @@ fun Modifier.metroPress(
             detectTapGestures(
                 onPress = { o ->
                     pos = o
-                    pressed = true
-                    tryAwaitRelease()
-                    pressed = false
+                    // Плитка «приседает» не в тот же миг, а если палец задержался: когда это начало прокрутки,
+                    // жест отменяется раньше и плитки с обложкой и текстом больше не сжимаются и не разжимаются.
+                    val released = withTimeoutOrNull(110L) { tryAwaitRelease() }
+                    when (released) {
+                        null -> {          // палец держат — показываем нажатие
+                            pressed = true
+                            tryAwaitRelease()
+                            pressed = false
+                        }
+                        true -> {          // быстрый тап — короткий отклик
+                            pressed = true
+                            delay(90)
+                            pressed = false
+                        }
+                        else -> Unit       // прокрутка: ничего не рисуем
+                    }
                 },
                 onLongPress = if (onLongClick != null) {
                     { _: Offset ->
@@ -500,60 +514,36 @@ fun MetroPivot(
                 }
             }
         }
-        // Соседние страницы собираются заранее, поэтому при листании ничего не «выпрыгивает» с задержкой.
-        // Когда вкладка становится текущей, её строки заново влетают каскадом (pivotFeather);
-        // когда вкладка целиком ушла за экран, строки возвращаются в исходное положение для следующего раза.
-        HorizontalPager(
-            state = state,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            beyondViewportPageCount = 1
-        ) { page ->
-            var entered by remember(state, page) { mutableStateOf(state.currentPage == page) }
-            LaunchedEffect(state, page) {
-                snapshotFlow {
-                    val cur = state.currentPage == page
-                    val gone = abs(state.currentPage - page + state.currentPageOffsetFraction) >= 1f
-                    if (cur) 1 else if (gone) 0 else -1
-                }.collect { v ->
-                    if (v == 1) entered = true else if (v == 0) entered = false
-                }
-            }
-            val enteredNow = remember(state, page) { { entered } }
-            CompositionLocalProvider(LocalPivotEntered provides enteredNow) { content(page) }
+        // Анимация строк целиком зависит от положения страницы при листании (никаких таймеров и корутин
+        // на каждую строку, поэтому FPS не проседает): страница въезжает, её строки догоняют друг друга
+        // сверху вниз, и к моменту остановки всё стоит ровно. Работает при каждом листании.
+        HorizontalPager(state = state, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+            val offset = remember(state, page) { { (state.currentPage - page) + state.currentPageOffsetFraction } }
+            CompositionLocalProvider(LocalPivotOffset provides offset) { content(page) }
         }
     }
 }
 
-/** true, пока вкладка пивота текущая; false, когда она целиком ушла за экран. */
-val LocalPivotEntered = compositionLocalOf<(() -> Boolean)?> { null }
+/** Положение страницы пивота относительно экрана в страницах: 0 — на месте, ±1 — целиком сбоку. */
+val LocalPivotOffset = compositionLocalOf<(() -> Float)?> { null }
 
 /**
- * Строка списка во вкладке пивота: каждый раз, когда вкладка становится текущей, строки влетают каскадом
- * (справа, с поворотом вокруг левого края), чем ниже строка, тем позже. Пока вкладка за экраном, строки
- * ждут в исходном положении, но не прозрачные совсем, чтобы въезжающая вкладка не была пустой.
+ * Строка списка во вкладке пивота. Пока страница едет, строка отстаёт от неё: верхние строки догоняют
+ * первыми, нижние чуть позже, с лёгким проявлением. Всё считается в graphicsLayer (только фаза отрисовки).
  */
 @Composable
 fun Modifier.pivotFeather(index: Int): Modifier {
-    val entered = LocalPivotEntered.current ?: return this
+    val offset = LocalPivotOffset.current ?: return this
     if (index < 0) return this
-    val p = remember { Animatable(if (entered()) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { entered() }.collect { e ->
-            if (e) {
-                delay(min(index, 12) * 32L)
-                p.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
-            } else {
-                p.snapTo(0f)
-            }
-        }
-    }
+    val rank = min(index, 8) / 8f
     return this.graphicsLayer {
-        val v = p.value
-        alpha = 0.3f + 0.7f * v
-        rotationY = (1f - v) * -38f
-        translationX = (1f - v) * 44.dp.toPx()
-        transformOrigin = TransformOrigin(0f, 0.5f)
-        cameraDistance = 14f * density
+        val o = offset()
+        val a = abs(o).coerceIn(0f, 1f)
+        if (a < 0.001f) return@graphicsLayer
+        val e = 1f - (((1f - a) * 1.6f) - 0.6f * rank).coerceIn(0f, 1f)
+        val k = e * e
+        translationX = (if (o < 0f) 1f else -1f) * k * 72.dp.toPx()
+        alpha = 1f - 0.6f * e
     }
 }
 
