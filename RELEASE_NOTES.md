@@ -1,11 +1,15 @@
-## Metro Player 2.10.1
+## Metro Player 2.11
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### New in 2.11
+- **Discord.** A new tile at the very bottom of *about*: it opens the project server.
+- **Snow on the seek bar.** The winter surprise now also lies on the song progress bar, on the part already played, and slowly builds up while the track plays. Rewind and the snow that is now ahead of the slider falls off. The snow on the status bar from 2.10.1 is gone.
+- **Tab swiping, again.** The whole-page fade is removed. Pages now slide normally and the rows of the queue and history lists trail slightly behind one another while you swipe, so every row moves the same way and nothing pops in late.
 
 ### 2.10.1 · Fixed
 - **Video clips: lyrics now match the voice.** The active line used to start sliding into place only when it began, so it was always late. Now it glides in just before it is sung and is already in place on time. Words fill in over the time the line is actually sung (by its length) instead of being stretched over the whole gap to the next line. The picture also stays locked to the sound if the video encoder drops a frame, and the small AAC encoder delay is compensated.
 - **Tab animations.** Swiping between *now playing / queue / history / lyrics* is now smooth and the same for every tab: the page fades in and turns following your finger. Neighbouring tabs are prepared in advance, so nothing pops in late or appears half-way.
-- **Snow on the status bar.** The snow now falls over the whole screen including the clock strip, and a snowdrift slowly grows along its bottom edge. ❄
 
 ### New in 2.10
 - **Video clips in Metro style.** The clip now looks like the app: a square cover tile with live tiles beside it (a note and the song time), a big title, the artist in the accent color, and karaoke lyrics. The active line glides into place and its words fill in left to right exactly in time with the music. The cover, tiles and title slide in like screens do in the app. Three backgrounds: black, accent color or blurred cover. Without lyrics you get an animated bar visualizer instead.

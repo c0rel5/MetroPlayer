@@ -59,20 +59,19 @@ fun MetroRoot(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) {
 
         val bgBrush = c.bgBrush
         CompositionLocalProvider(LocalSnow provides snow) {
-            // Внешний слой — на весь экран, включая строку состояния: снег и сугробы рисуются поверх неё.
+            SideEffect { snow.active = store.snow && store.setupDone }
             Box(
                 Modifier
                     .fillMaxSize()
                     .then(if (bgBrush != null) Modifier.background(bgBrush) else Modifier.background(c.bg))
+                    .statusBarsPadding()
             ) {
-                Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                    if (!store.setupDone) {
-                        SetupWizard(app, granted, requestPermission)
-                    } else if (granted) {
-                        Navigator(app)
-                    } else {
-                        PermissionScreen(requestPermission)
-                    }
+                if (!store.setupDone) {
+                    SetupWizard(app, granted, requestPermission)
+                } else if (granted) {
+                    Navigator(app)
+                } else {
+                    PermissionScreen(requestPermission)
                 }
                 if (store.snow && store.setupDone) SnowOverlay(snow)
             }

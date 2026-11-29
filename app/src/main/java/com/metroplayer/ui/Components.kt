@@ -47,6 +47,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -370,10 +373,32 @@ fun SeekBar(
     val seek by rememberUpdatedState(onSeek)
     val scrub by rememberUpdatedState(onScrub)
     val frac = dragFrac ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+    // Снег на дорожке (пасхалка): лежит за бегунком, при перемотке назад осыпается
+    val snowOn = LocalSnow.current?.active == true
+    val seekSnow = remember { SeekSnow() }
+    val fracNow by rememberUpdatedState(frac)
+    var barWidth by remember { mutableStateOf(0) }
+    val dens = LocalDensity.current.density
+    LaunchedEffect(snowOn) {
+        seekSnow.clear()
+        if (!snowOn) return@LaunchedEffect
+        val rnd = kotlin.random.Random(11)
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                last = now
+                seekSnow.step(dt, fracNow, barWidth.toFloat(), dens, rnd)
+                seekSnow.tick = now
+            }
+        }
+    }
     Box(
         modifier
             .fillMaxWidth()
             .height(44.dp)
+            .onSizeChanged { barWidth = it.width }
             .pointerInput(durationMs) {
                 detectTapGestures { o -> seek((o.x / size.width * durationMs).toLong()) }
             }
@@ -409,6 +434,7 @@ fun SeekBar(
             // дорожка и заполненная часть — прямые «металлические» линии без скруглений
             drawRect(c.track, Offset(0f, y - th / 2f), Size(w, th))
             drawRect(c.accent, Offset(0f, y - th / 2f), Size(w * frac, th))
+            if (snowOn && seekSnow.tick != 0L) seekSnow.draw(this, y - th / 2f)
             // прямоугольный бегунок Metro: виден всегда, при перетаскивании крупнее
             val tw = if (dragging) 14.dp.toPx() else 8.dp.toPx()
             val tH = if (dragging) 30.dp.toPx() else 22.dp.toPx()
@@ -469,31 +495,35 @@ fun MetroPivot(
                 }
             }
         }
-        // Соседние страницы собираются заранее (иначе при листании справа въезжала пустота, а строки
-        // «выпрыгивали» с задержкой), а каждая страница плавно проявляется и разворачивается строго
-        // по движению пальца: так входят все вкладки одинаково, без каскадов и рывков.
+        // Соседние страницы собираются заранее, поэтому при листании ничего не «выпрыгивает» с задержкой.
+        // Строки списков внутри (pivotFeather) чуть отстают друг от друга по ходу пальца — «перья»:
+        // движение целиком зависит от положения пальца, без таймеров, и всегда приходит в ровное состояние.
         HorizontalPager(
             state = state,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             beyondViewportPageCount = 1
         ) { page ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val off = (state.currentPage - page) + state.currentPageOffsetFraction
-                        val a = abs(off).coerceIn(0f, 1f)
-                        val e = a * a * (3f - 2f * a)
-                        alpha = 1f - 0.75f * e
-                        val sc = 1f - 0.05f * e
-                        scaleX = sc
-                        scaleY = sc
-                        rotationY = off * -14f
-                        transformOrigin = TransformOrigin(if (off > 0f) 1f else 0f, 0.5f)
-                        cameraDistance = 16f * density
-                    }
-            ) { content(page) }
+            val offset = remember(state, page) { { (state.currentPage - page) + state.currentPageOffsetFraction } }
+            CompositionLocalProvider(LocalPivotOffset provides offset) { content(page) }
         }
+    }
+}
+
+/** Положение страницы относительно экрана в страницах (0 — страница на месте, ±1 — целая страница сбоку). */
+val LocalPivotOffset = compositionLocalOf<(() -> Float)?> { null }
+
+/** Строка списка в «пивоте»: при листании едет с небольшим опозданием, чем ниже строка, тем сильнее. */
+@Composable
+fun Modifier.pivotFeather(index: Int): Modifier {
+    val offset = LocalPivotOffset.current ?: return this
+    if (index < 0) return this
+    return this.graphicsLayer {
+        val o = offset()
+        val a = abs(o).coerceIn(0f, 1f)
+        if (a == 0f) return@graphicsLayer
+        val k = 0.07f + 0.035f * min(index, 10)
+        translationX = -o * size.width * k
+        alpha = 1f - 0.5f * a
     }
 }
 
@@ -507,13 +537,15 @@ fun TrackRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
-    enterIndex: Int = -1
+    enterIndex: Int = -1,
+    featherIndex: Int = -1
 ) {
     val c = Metro.colors
     Box(
         Modifier
             .fillMaxWidth()
             .height(68.dp)
+            .pivotFeather(featherIndex)
             .metroEnter(enterIndex, stepMs = 30, tiltDeg = 35f)
             .metroPress(pressScale = 0.98f, onLongClick = onLongClick, onClick = onClick)
     ) {

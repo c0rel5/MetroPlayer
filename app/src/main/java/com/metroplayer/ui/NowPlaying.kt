@@ -328,7 +328,8 @@ private fun QueuePage(app: MetroApp, st: PlayerState, onMore: (Int) -> Unit) {
                 highlighted = i == 0 && st.currentIndex >= 0,
                 onClick = { app.player.seekToIndex(idx) },
                 onLongClick = { onMore(idx) },
-                onMore = { onMore(idx) }
+                onMore = { onMore(idx) },
+                featherIndex = i
             )
         }
     }
@@ -347,7 +348,8 @@ private fun HistoryPage(app: MetroApp) {
                 title = t.title,
                 subtitle = "${t.artist} · ${fmt(t.durationMs)}",
                 highlighted = false,
-                onClick = { app.player.playTracks(tracks, i) }
+                onClick = { app.player.playTracks(tracks, i) },
+                featherIndex = i
             )
         }
     }

@@ -1,5 +1,8 @@
 package com.metroplayer.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,6 +48,8 @@ import coil.compose.AsyncImage
 import com.metroplayer.MetroApp
 import com.metroplayer.R
 import kotlinx.coroutines.delay
+
+private const val DISCORD_URL = "https://discord.gg/M2hG5FhXWe"
 
 internal val AccentPalette = listOf(
     0xFFA4C400, 0xFF60A917, 0xFF008A00, 0xFF00ABA9, 0xFF1BA1E2,
@@ -247,6 +252,28 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
 
         MText("Metro Player v$version", 14, Modifier.padding(top = 28.dp), color = c.subtle)
         MText("сделано с любовью к музыке", 14, Modifier.padding(top = 2.dp), color = c.inactive)
+
+        // ── Discord-сервер проекта (самый низ экрана) ──
+        Box(
+            Modifier
+                .padding(top = 28.dp)
+                .fillMaxWidth()
+                .height(110.dp)
+                .metroPress(tilt = true, onClick = {
+                    try {
+                        ctx.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+                    }
+                })
+                .skinBg(Color(0xFF5865F2))
+                .padding(12.dp)
+        ) {
+            Big("Discord")
+            Label("сервер проекта · нажмите, чтобы зайти")
+        }
 
         Spacer(Modifier.height(32.dp))
     }
