@@ -102,35 +102,16 @@ private fun FlipTile(
     }
 }
 
-/**
- * Значок Discord в стиле Metro: контурное «окно чата» с прямыми углами (как контурные значки Windows Phone)
- * и знаком канала «#» внутри. Рисуется кодом, без картинок; цвет задаётся [tint].
- */
+/** Значок Discord: белый силуэт на прозрачном фоне (res/drawable-nodpi/ic_discord.png), цвет задаётся [tint]. */
 @Composable
 private fun DiscordGlyph(modifier: Modifier = Modifier, size: Dp = 56.dp, tint: Color = Color.White) {
-    androidx.compose.foundation.Canvas(modifier.size(size, size * 0.86f)) {
-        val w = this.size.width
-        val h = this.size.height
-        val t = w * 0.075f
-        val frame = Path().apply {
-            moveTo(w * 0.04f, h * 0.04f)
-            lineTo(w * 0.96f, h * 0.04f)
-            lineTo(w * 0.96f, h * 0.76f)
-            lineTo(w * 0.46f, h * 0.76f)
-            lineTo(w * 0.20f, h * 0.97f)
-            lineTo(w * 0.20f, h * 0.76f)
-            lineTo(w * 0.04f, h * 0.76f)
-            close()
-        }
-        drawPath(frame, tint, style = Stroke(width = t, join = StrokeJoin.Miter, miter = 8f))
-        val k = w * 0.06f
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(tint, Offset(w * x1, h * y1), Offset(w * x2, h * y2), k, StrokeCap.Butt)
-        line(0.44f, 0.18f, 0.37f, 0.62f)
-        line(0.64f, 0.18f, 0.57f, 0.62f)
-        line(0.28f, 0.32f, 0.74f, 0.32f)
-        line(0.26f, 0.49f, 0.72f, 0.49f)
-    }
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_discord),
+        contentDescription = "Discord",
+        modifier = modifier.size(size, size * 0.755f),
+        contentScale = ContentScale.Fit,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint)
+    )
 }
 
 @Composable
