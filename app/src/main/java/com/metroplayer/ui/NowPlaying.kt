@@ -86,6 +86,7 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
                 store.toggleFavorite(cur.id)
             })
             add(MenuEntry("в плейлист…") { onAddToPlaylist(cur.id) })
+            add(MenuEntry("видео-отрывок…") { push(Screen.Clip(cur.id, app.player.positionMs())) })
         }
         add(MenuEntry(if (st.shuffle) "перемешать: вкл" else "перемешать: выкл") { app.player.toggleShuffle() })
         add(

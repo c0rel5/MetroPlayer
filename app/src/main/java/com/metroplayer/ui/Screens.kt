@@ -86,6 +86,7 @@ sealed interface Screen {
     data object Recent : Screen
     data object Stats : Screen
     data object DailyMix : Screen
+    data class Clip(val trackId: Long, val startMs: Long) : Screen
     data class ArtistTracks(val name: String) : Screen
     data class AlbumTracks(val albumId: Long) : Screen
     data class PlaylistTracks(val id: Long) : Screen
@@ -901,6 +902,8 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
         gifMsg?.let { MText(it, 14, Modifier.padding(top = 10.dp), color = c.accent) }
+
+        MetroTextButton("запустить мастер настройки", null, Modifier.padding(top = 20.dp)) { store.restartSetup() }
 
         MText(
             "о приложении", 22,

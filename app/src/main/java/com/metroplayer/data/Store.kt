@@ -17,6 +17,29 @@ class Store(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("metro", Context.MODE_PRIVATE)
 
+    // Мастер первой настройки. На свежей установке файл настроек пуст — мастер покажется один раз.
+    // При обновлении со старой версии настройки уже есть, и мастер не появляется.
+    var setupDone by mutableStateOf(initSetupDone())
+        private set
+
+    private fun initSetupDone(): Boolean {
+        if (!prefs.contains("setupDone")) {
+            prefs.edit().putBoolean("setupDone", prefs.all.isNotEmpty()).apply()
+        }
+        return prefs.getBoolean("setupDone", true)
+    }
+
+    fun finishSetup() {
+        setupDone = true
+        prefs.edit().putBoolean("setupDone", true).apply()
+    }
+
+    /** Запустить мастер настройки заново (кнопка в настройках). */
+    fun restartSetup() {
+        setupDone = false
+        prefs.edit().putBoolean("setupDone", false).apply()
+    }
+
     // Имя файла своей гифки вместо ноты (лежит в filesDir/gif). Пусто — стандартная гифка.
     var noteGif by mutableStateOf(prefs.getString("noteGif", "").orEmpty())
         private set

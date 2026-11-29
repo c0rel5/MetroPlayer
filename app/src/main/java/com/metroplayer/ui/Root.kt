@@ -60,7 +60,13 @@ fun MetroRoot(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) {
                 .then(if (bgBrush != null) Modifier.background(bgBrush) else Modifier.background(c.bg))
                 .statusBarsPadding()
         ) {
-            if (granted) Navigator(app) else PermissionScreen(requestPermission)
+            if (!store.setupDone) {
+                SetupWizard(app, granted, requestPermission)
+            } else if (granted) {
+                Navigator(app)
+            } else {
+                PermissionScreen(requestPermission)
+            }
         }
     }
 }
@@ -169,6 +175,7 @@ private fun ScreenHost(
         Screen.Search -> SearchScreen(app, push)
         Screen.Recent -> TrackListScreen(app, "МУЗЫКА", "недавние", recentTracks(app), push, pop, onAdd)
         Screen.Stats -> StatsScreen(app, push)
+        is Screen.Clip -> ClipScreen(app, screen.trackId, screen.startMs)
         Screen.DailyMix -> DailyMixScreen(app, push, pop, onAdd)
         is Screen.ArtistTracks -> TrackListScreen(
             app, "ИСПОЛНИТЕЛЬ", screen.name,

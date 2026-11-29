@@ -1,8 +1,13 @@
-## Metro Player 2.8
+## Metro Player 2.9
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
 
-### New in 2.8
+### New in 2.9
+- **Video clips of songs.** Now Playing → "···" → *video clip…*: pick a 10 to 30 second part of the track and get a vertical 720×1280 video with the cover art, title, artist, the song's audio and synced lyrics gliding in time with the music. Choose a blurred-cover or accent-color background. The video is saved to *Movies/MetroPlayer* (Android 10+) and can be shared right away.
+- **Setup wizard.** On a fresh install the app now starts with a short Windows-style setup: look, home screen tiles, player features and music access. It is not shown when you simply update from an older version, and you can run it again from Settings.
+- **New statistics icon.** The statistics tile now has a pie-chart icon.
+
+### 2.8 · New
 - **Icons on the home tiles.** Artists, albums, playlists, favorites, recent, daily mix and statistics now have their own drawn icons next to the numbers. They can be turned off in Settings → *Home screen* → *icons on tiles*.
 - **Hide tiles you do not need.** Settings → *Home screen* lets you hide the *daily mix* and *statistics* tiles. Hidden ones stay available from the "···" menu on the home screen.
 

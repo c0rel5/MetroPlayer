@@ -122,7 +122,7 @@ object Ic {
     const val PLAYLIST = "M4 6h12M4 11h12M4 16h7M17 20V12l4-1M17 20a2 2 0 1 1-4 0a2 2 0 1 1 4 0"
     const val RECENT = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3.5 2"
     const val MIX = "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"
-    const val STATS = "M5 20V12M12 20V5M19 20V9M3 20h18"
+    const val STATS = "M12 3a9 9 0 1 0 9 9h-9zM14 10V1a9 9 0 0 1 9 9z"
     const val NOTE = "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0"
 }
 
