@@ -24,9 +24,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -39,11 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -101,31 +102,32 @@ private fun FlipTile(
     }
 }
 
-/** Официальный контур логотипа Discord (viewBox 24×24); глаза вырезаны чётно-нечётным заполнением. */
-private const val DISCORD_PATH = "M 20.317 4.370 C 18.761 3.656 17.119 3.146 15.432 2.855 C 15.400 2.849 15.369 2.864 15.353 2.892 C 15.142 3.267 14.909 3.756 14.745 4.141 C 12.900 3.865 11.065 3.865 9.258 4.141 C 9.095 3.748 8.852 3.267 8.641 2.892 C 8.625 2.864 8.593 2.850 8.562 2.855 C 6.875 3.146 5.233 3.655 3.677 4.370 C 3.664 4.375 3.652 4.385 3.645 4.397 C 0.533 9.046 -0.319 13.580 0.099 18.058 C 0.102 18.080 0.113 18.100 0.130 18.114 C 2.183 19.622 4.172 20.537 6.123 21.143 C 6.154 21.153 6.188 21.142 6.208 21.116 C 6.669 20.485 7.081 19.820 7.433 19.122 C 7.443 19.102 7.444 19.080 7.436 19.059 C 7.428 19.039 7.412 19.023 7.392 19.016 C 6.739 18.768 6.118 18.466 5.520 18.124 C 5.498 18.110 5.483 18.087 5.482 18.062 C 5.480 18.036 5.492 18.011 5.512 17.996 C 5.638 17.902 5.764 17.804 5.884 17.704 C 5.906 17.686 5.936 17.682 5.962 17.694 C 9.889 19.487 14.142 19.487 18.023 17.694 C 18.049 17.682 18.079 17.685 18.101 17.703 C 18.222 17.802 18.347 17.902 18.474 17.996 C 18.495 18.011 18.506 18.036 18.505 18.061 C 18.504 18.087 18.490 18.110 18.468 18.123 C 17.869 18.473 17.243 18.771 16.595 19.015 C 16.574 19.023 16.558 19.039 16.550 19.059 C 16.543 19.079 16.544 19.102 16.554 19.122 C 16.914 19.820 17.326 20.484 17.779 21.115 C 17.798 21.141 17.832 21.153 17.863 21.143 C 19.824 20.537 21.813 19.621 23.865 18.114 C 23.883 18.101 23.895 18.081 23.897 18.059 C 24.397 12.882 23.059 8.385 20.348 4.398 C 20.342 4.385 20.330 4.375 20.317 4.370 Z M 8.020 15.331 C 6.837 15.331 5.863 14.245 5.863 12.912 C 5.863 11.579 6.819 10.493 8.020 10.493 C 9.231 10.493 10.196 11.589 10.177 12.912 C 10.177 14.246 9.221 15.331 8.020 15.331 Z M 15.995 15.331 C 14.812 15.331 13.838 14.245 13.838 12.912 C 13.838 11.579 14.793 10.493 15.995 10.493 C 17.206 10.493 18.171 11.589 18.152 12.912 C 18.152 14.246 17.206 15.331 15.995 15.331 Z"
-
-/** Значок Discord: настоящий логотип, белый, масштабируется под любой размер. */
+/**
+ * Значок Discord в стиле Metro: плоское «облачко чата» с хвостиком и вырезанными квадратными глазами и улыбкой.
+ * Глаза и рот вырезаны из формы (а не нарисованы другим цветом), поэтому значок одинаково выглядит
+ * на плитке любого цвета и с прозрачностью. Рисуется кодом, без картинок.
+ */
 @Composable
-private fun DiscordGlyph(modifier: Modifier = Modifier, size: Dp = 64.dp, color: Color = Color.White) {
-    val logo = remember {
-        PathParser().parsePathString(DISCORD_PATH).toPath().apply { fillType = PathFillType.EvenOdd }
-    }
-    androidx.compose.foundation.Canvas(modifier.size(size)) {
-        val k = this.size.minDimension / 24f
-        withTransform({ scale(k, k, Offset.Zero) }) { drawPath(logo, color) }
-    }
-}
-
-/** Грань плитки Discord: логотип слева, крупный заголовок и подпись справа. */
-@Composable
-private fun DiscordRow(modifier: Modifier, title: String, caption: String) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        DiscordGlyph(size = 76.dp)
-        Spacer(Modifier.width(18.dp))
-        Column {
-            MText(title, 34, color = Color.White, lh = 1f, maxLines = 1)
-            MText(caption, 14, Modifier.padding(top = 6.dp), FontWeight.SemiBold, Color.White.copy(alpha = 0.85f), maxLines = 2)
+private fun DiscordGlyph(modifier: Modifier = Modifier, size: Dp = 56.dp, tint: Color = Color.White) {
+    androidx.compose.foundation.Canvas(modifier.size(size, size * 0.86f)) {
+        val w = this.size.width
+        val h = this.size.height
+        val bubble = Path().apply {
+            addRoundRect(RoundRect(w * 0.03f, h * 0.04f, w * 0.97f, h * 0.80f, CornerRadius(w * 0.17f)))
         }
+        val tail = Path().apply {
+            moveTo(w * 0.16f, h * 0.74f)
+            lineTo(w * 0.16f, h * 0.98f)
+            lineTo(w * 0.42f, h * 0.76f)
+            close()
+        }
+        val shape = Path.combine(PathOperation.Union, bubble, tail)
+        val holes = Path().apply {
+            addRect(Rect(w * 0.27f, h * 0.27f, w * 0.39f, h * 0.49f))
+            addRect(Rect(w * 0.61f, h * 0.27f, w * 0.73f, h * 0.49f))
+            addRect(Rect(w * 0.33f, h * 0.57f, w * 0.67f, h * 0.63f))
+        }
+        drawPath(Path.combine(PathOperation.Difference, shape, holes), tint)
     }
 }
 
@@ -288,7 +290,7 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
         MText("Metro Player v$version", 14, Modifier.padding(top = 28.dp), color = c.subtle)
         MText("сделано с любовью к музыке", 14, Modifier.padding(top = 2.dp), color = c.inactive)
 
-        // ── Discord-сервер проекта (самый низ экрана): широкая живая плитка с логотипом ──
+        // ── Discord-сервер проекта (самый низ экрана): живая плитка с иконкой ──
         val openDiscord = {
             try {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -298,16 +300,33 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 28.dp)) {
             FlipTile(
-                maxWidth, 132.dp, Color(0xFF5865F2), 4200, 600,
+                maxWidth, maxWidth * 0.40f, Color(0xFF5865F2), 4200, 600,
                 listOf(
                     {
-                        DiscordRow(Modifier.align(Alignment.CenterStart), "Discord", "сервер проекта")
+                        // 1: крупный значок слева, название и подпись справа
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                            DiscordGlyph(size = 84.dp)
+                            Spacer(Modifier.width(18.dp))
+                            Column {
+                                MText("Discord", 40, color = Color.White, lh = 1f, maxLines = 1)
+                                MText("сервер проекта", 16, Modifier.padding(top = 2.dp), FontWeight.SemiBold, Color.White.copy(alpha = 0.85f), maxLines = 1)
+                            }
+                        }
                     },
                     {
-                        DiscordRow(Modifier.align(Alignment.CenterStart), "заходи", "общаемся, ищем баги, делимся идеями")
+                        // 2: большой полупрозрачный значок-«водяной знак» за текстом
+                        DiscordGlyph(
+                            Modifier.align(Alignment.CenterEnd).offset(x = 30.dp, y = 8.dp),
+                            size = 170.dp, tint = Color.White.copy(alpha = 0.16f)
+                        )
+                        Big("общаемся")
+                        Label("ищем баги, делимся идеями")
                     },
                     {
-                        DiscordRow(Modifier.align(Alignment.CenterStart), "Metro Player", "нажмите, чтобы открыть сервер")
+                        // 3: призыв нажать
+                        Big("зайти →")
+                        Label("нажмите на плитку, чтобы открыть сервер")
+                        DiscordGlyph(Modifier.align(Alignment.TopEnd), size = 34.dp)
                     }
                 ),
                 onClick = openDiscord

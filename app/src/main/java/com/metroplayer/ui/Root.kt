@@ -7,10 +7,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.CompositingStrategyimport androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,7 +93,9 @@ private fun Navigator(app: MetroApp) {
     // «Турникет» — фирменный переход Windows Phone: страница заходит, вращаясь вокруг левого края.
     AnimatedContent(
         targetState = top,
-        transitionSpec = { fadeIn(tween(220, delayMillis = 100)) togetherWith fadeOut(tween(140)) },
+        // Прозрачность считаем сами в том же слое, что и поворот (см. ниже): стандартные fadeIn/fadeOut
+        // создавали второй полноэкранный offscreen-слой на каждый переход, и на тяжёлых экранах FPS падал.
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         label = "nav"
     ) { screen ->
         val rot by transition.animateFloat(transitionSpec = { tween(300) }, label = "rot") { s ->
@@ -110,11 +112,20 @@ private fun Navigator(app: MetroApp) {
                 EnterExitState.PostExit -> 1.05f
             }
         }
+        val navAlpha by transition.animateFloat(
+            transitionSpec = {
+                if (targetState == EnterExitState.Visible) tween(200, delayMillis = 90) else tween(130)
+            },
+            label = "navAlpha"
+        ) { s -> if (s == EnterExitState.Visible) 1f else 0f }
         val skinId = Metro.colors.skin
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    alpha = navAlpha
+                    // без offscreen-буфера: прозрачность применяется к каждому элементу отдельно
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                     if (skinId == 0) {
                         rotationY = rot
                         transformOrigin = TransformOrigin(0f, 0.5f)

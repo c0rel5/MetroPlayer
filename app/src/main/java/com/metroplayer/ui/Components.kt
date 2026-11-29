@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -99,7 +100,6 @@ import com.metroplayer.MetroApp
 import com.metroplayer.data.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -205,22 +205,9 @@ fun Modifier.metroPress(
             detectTapGestures(
                 onPress = { o ->
                     pos = o
-                    // Плитка «приседает» не в тот же миг, а если палец задержался: когда это начало прокрутки,
-                    // жест отменяется раньше и плитки с обложкой и текстом больше не сжимаются и не разжимаются.
-                    val released = withTimeoutOrNull(110L) { tryAwaitRelease() }
-                    when (released) {
-                        null -> {          // палец держат — показываем нажатие
-                            pressed = true
-                            tryAwaitRelease()
-                            pressed = false
-                        }
-                        true -> {          // быстрый тап — короткий отклик
-                            pressed = true
-                            delay(90)
-                            pressed = false
-                        }
-                        else -> Unit       // прокрутка: ничего не рисуем
-                    }
+                    pressed = true
+                    tryAwaitRelease()
+                    pressed = false
                 },
                 onLongPress = if (onLongClick != null) {
                     { _: Offset ->
@@ -245,9 +232,10 @@ val LocalEnterPlayed = compositionLocalOf<MutableSet<Int>?> { null }
 
 @Composable
 fun Modifier.metroEnter(index: Int, stepMs: Int = 45, maxAnimated: Int = 14, tiltDeg: Float = 55f): Modifier {
-    // Анимация нужна только первым строкам. Остальные при прокрутке не получают ни состояния, ни слоя —
-    // это убирает лаги при быстрой прокрутке длинных списков.
-    if (index !in 0 until maxAnimated) return this
+    if (index < 0) return this
+    // Первые [maxAnimated] строк влетают каскадом (с поворотом). Строки дальше, которые появляются при прокрутке,
+    // получают короткий и лёгкий въезд сбоку без задержки и без 3D-поворота: список остаётся живым, но не тормозит.
+    val cascade = index < maxAnimated
     // Строка «влетает» один раз за заход на экран: если она вышла за край при прокрутке и вернулась,
     // заново не влетает. А при каждом новом заходе на экран (набор новый) анимация играет снова.
     val playedSet = LocalEnterPlayed.current
@@ -256,8 +244,12 @@ fun Modifier.metroEnter(index: Int, stepMs: Int = 45, maxAnimated: Int = 14, til
     val p = remember { Animatable(if (already) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!already) {
-            delay(index * stepMs.toLong())
-            p.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            if (cascade) {
+                delay(index * stepMs.toLong())
+                p.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            } else {
+                p.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+            }
         }
         playedSet?.add(index)
         done = true
@@ -266,11 +258,17 @@ fun Modifier.metroEnter(index: Int, stepMs: Int = 45, maxAnimated: Int = 14, til
     if (done) return this
     return this.graphicsLayer {
         val v = p.value
+        // ModulateAlpha: прозрачность без offscreen-буфера на каждую строку
+        compositingStrategy = CompositingStrategy.ModulateAlpha
         alpha = (v * 1.6f).coerceAtMost(1f)
-        rotationY = (1f - v) * -tiltDeg
-        translationX = (1f - v) * 48.dp.toPx()
-        transformOrigin = TransformOrigin(0f, 0.5f)
-        cameraDistance = 14f * density
+        if (cascade) {
+            rotationY = (1f - v) * -tiltDeg
+            translationX = (1f - v) * 48.dp.toPx()
+            transformOrigin = TransformOrigin(0f, 0.5f)
+            cameraDistance = 14f * density
+        } else {
+            translationX = (1f - v) * 40.dp.toPx()
+        }
     }
 }
 
@@ -514,36 +512,67 @@ fun MetroPivot(
                 }
             }
         }
-        // Анимация строк целиком зависит от положения страницы при листании (никаких таймеров и корутин
-        // на каждую строку, поэтому FPS не проседает): страница въезжает, её строки догоняют друг друга
-        // сверху вниз, и к моменту остановки всё стоит ровно. Работает при каждом листании.
-        HorizontalPager(state = state, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
-            val offset = remember(state, page) { { (state.currentPage - page) + state.currentPageOffsetFraction } }
-            CompositionLocalProvider(LocalPivotOffset provides offset) { content(page) }
+        // Соседние страницы собираются заранее, поэтому при листании ничего не «выпрыгивает» с задержкой.
+        // Когда вкладка становится текущей, её строки заново влетают каскадом (pivotFeather);
+        // когда вкладка целиком ушла за экран, строки возвращаются в исходное положение для следующего раза.
+        HorizontalPager(
+            state = state,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            beyondViewportPageCount = 1
+        ) { page ->
+            var entered by remember(state, page) { mutableStateOf(state.currentPage == page) }
+            LaunchedEffect(state, page) {
+                snapshotFlow {
+                    val cur = state.currentPage == page
+                    val gone = abs(state.currentPage - page + state.currentPageOffsetFraction) >= 1f
+                    if (cur) 1 else if (gone) 0 else -1
+                }.collect { v ->
+                    if (v == 1) entered = true else if (v == 0) entered = false
+                }
+            }
+            val enteredNow = remember(state, page) { { entered } }
+            CompositionLocalProvider(LocalPivotEntered provides enteredNow) { content(page) }
         }
     }
 }
 
-/** Положение страницы пивота относительно экрана в страницах: 0 — на месте, ±1 — целиком сбоку. */
-val LocalPivotOffset = compositionLocalOf<(() -> Float)?> { null }
+/** true, пока вкладка пивота текущая; false, когда она целиком ушла за экран. */
+val LocalPivotEntered = compositionLocalOf<(() -> Boolean)?> { null }
 
 /**
- * Строка списка во вкладке пивота. Пока страница едет, строка отстаёт от неё: верхние строки догоняют
- * первыми, нижние чуть позже, с лёгким проявлением. Всё считается в graphicsLayer (только фаза отрисовки).
+ * Строка списка во вкладке пивота: каждый раз, когда вкладка становится текущей, строки влетают каскадом
+ * (справа, с поворотом вокруг левого края), чем ниже строка, тем позже. Пока вкладка за экраном, строки
+ * ждут в исходном положении, но не прозрачные совсем, чтобы въезжающая вкладка не была пустой.
  */
 @Composable
 fun Modifier.pivotFeather(index: Int): Modifier {
-    val offset = LocalPivotOffset.current ?: return this
+    val entered = LocalPivotEntered.current ?: return this
     if (index < 0) return this
-    val rank = min(index, 8) / 8f
+    val p = remember { Animatable(if (entered()) 1f else 0f) }
+    // когда строка встала на место, слой ей больше не нужен (а их в списке десятки)
+    var settled by remember { mutableStateOf(entered()) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { entered() }.collect { e ->
+            if (e) {
+                settled = false
+                delay(min(index, 12) * 32L)
+                p.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+                settled = true
+            } else {
+                p.snapTo(0f)
+                settled = false
+            }
+        }
+    }
+    if (settled) return this
     return this.graphicsLayer {
-        val o = offset()
-        val a = abs(o).coerceIn(0f, 1f)
-        if (a < 0.001f) return@graphicsLayer
-        val e = 1f - (((1f - a) * 1.6f) - 0.6f * rank).coerceIn(0f, 1f)
-        val k = e * e
-        translationX = (if (o < 0f) 1f else -1f) * k * 72.dp.toPx()
-        alpha = 1f - 0.6f * e
+        val v = p.value
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        alpha = 0.3f + 0.7f * v
+        rotationY = (1f - v) * -38f
+        translationX = (1f - v) * 44.dp.toPx()
+        transformOrigin = TransformOrigin(0f, 0.5f)
+        cameraDistance = 14f * density
     }
 }
 

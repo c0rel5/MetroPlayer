@@ -37,6 +37,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -124,39 +127,45 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
         }
     }
 
+    // Нижняя панель лежит ПОВЕРХ страниц и не меняет высоту пейджера. Раньше она «отнимала» высоту у страницы,
+    // и при возврате на «сейчас играет» обложка сначала считалась по маленькой высоте, а потом раздувалась.
+    // высота панели известна заранее: 76dp + системная навигация (так отступ не меняется ни на кадр)
+    val barDp = 76.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            MetroPivot(
-                state = pager,
-                caption = "МУЗЫКА",
-                titles = listOf("сейчас играет", "очередь", "история", "текст"),
-                modifier = Modifier.weight(1f)
-            ) { page ->
-                when (page) {
-                    0 -> NowPage(
-                        app, st, pos,
-                        onMore = { menu = true },
-                        onSeek = { ms ->
-                            app.player.seekTo(ms)
-                            pos = ms
-                        },
-                        onOpenLyrics = { scope.launch { pager.animateScrollToPage(3) } }
-                    )
-                    1 -> QueuePage(app, st) { idx ->
+        MetroPivot(
+            state = pager,
+            caption = "МУЗЫКА",
+            titles = listOf("сейчас играет", "очередь", "история", "текст"),
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            when (page) {
+                0 -> NowPage(
+                    app, st, pos,
+                    onMore = { menu = true },
+                    onSeek = { ms ->
+                        app.player.seekTo(ms)
+                        pos = ms
+                    },
+                    onOpenLyrics = { scope.launch { pager.animateScrollToPage(3) } }
+                )
+                // у остальных страниц постоянный отступ снизу под панель — размер не меняется при листании
+                1 -> Box(Modifier.fillMaxSize().padding(bottom = barDp)) {
+                    QueuePage(app, st) { idx ->
                         qIndex = idx
                         qMenu = true
                     }
-                    2 -> HistoryPage(app)
-                    else -> LyricsPage(app, st, pos)
                 }
+                2 -> Box(Modifier.fillMaxSize().padding(bottom = barDp)) { HistoryPage(app) }
+                else -> Box(Modifier.fillMaxSize().padding(bottom = barDp)) { LyricsPage(app, st, pos) }
             }
-            AnimatedVisibility(
-                visible = pager.targetPage != 0,
-                enter = slideInVertically { it },
-                exit = slideOutVertically { it }
-            ) {
-                MetroBottomBar(onMore = { menu = true }) { PlayerButtons(app) }
-            }
+        }
+        AnimatedVisibility(
+            visible = pager.targetPage != 0,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it }
+        ) {
+            MetroBottomBar(onMore = { menu = true }) { PlayerButtons(app) }
         }
         MetroMenu(menu, items) { menu = false }
         MetroMenu(qMenu, queueItems, header = qTrack?.title) { qMenu = false }
