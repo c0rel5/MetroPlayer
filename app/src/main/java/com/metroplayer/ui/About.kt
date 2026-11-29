@@ -66,7 +66,8 @@ private fun FlipTile(
     color: Color,
     periodMs: Long,
     startDelayMs: Long,
-    faces: List<@Composable BoxScope.() -> Unit>
+    faces: List<@Composable BoxScope.() -> Unit>,
+    onClick: (() -> Unit)? = null
 ) {
     var face by remember { mutableIntStateOf(0) }
     val count = faces.size
@@ -80,7 +81,7 @@ private fun FlipTile(
     Box(
         Modifier
             .size(w, h)
-            .metroPress(tilt = true, onClick = { face = (face + 1) % count })
+            .metroPress(tilt = true, onClick = onClick ?: { face = (face + 1) % count })
             .skinBg(color)
             .clipToBounds()
     ) {
@@ -91,6 +92,34 @@ private fun FlipTile(
         ) { f ->
             Box(Modifier.fillMaxSize().padding(12.dp)) { faces[f % count](this) }
         }
+    }
+}
+
+/** Значок Discord: белая «головка» с ушками и двумя глазами цвета плитки. Рисуется вручную, без картинок. */
+@Composable
+private fun DiscordGlyph(modifier: Modifier = Modifier, size: Dp = 56.dp) {
+    val eye = Color(0xFF5865F2)
+    androidx.compose.foundation.Canvas(modifier.size(size, size * 0.78f)) {
+        val w = this.size.width
+        val h = this.size.height
+        val body = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.14f, h * 0.12f)
+            quadraticBezierTo(w * 0.26f, h * 0.02f, w * 0.38f, h * 0.06f)
+            quadraticBezierTo(w * 0.50f, h * 0.04f, w * 0.62f, h * 0.06f)
+            quadraticBezierTo(w * 0.74f, h * 0.02f, w * 0.86f, h * 0.12f)
+            quadraticBezierTo(w * 0.99f, h * 0.45f, w * 0.96f, h * 0.80f)
+            quadraticBezierTo(w * 0.84f, h * 0.92f, w * 0.72f, h * 0.96f)
+            lineTo(w * 0.66f, h * 0.84f)
+            quadraticBezierTo(w * 0.50f, h * 0.90f, w * 0.34f, h * 0.84f)
+            lineTo(w * 0.28f, h * 0.96f)
+            quadraticBezierTo(w * 0.16f, h * 0.92f, w * 0.04f, h * 0.80f)
+            quadraticBezierTo(w * 0.01f, h * 0.45f, w * 0.14f, h * 0.12f)
+            close()
+        }
+        drawPath(body, Color.White)
+        val r = w * 0.085f
+        drawOval(eye, androidx.compose.ui.geometry.Offset(w * 0.30f - r, h * 0.50f - r * 1.15f), androidx.compose.ui.geometry.Size(r * 2f, r * 2.3f))
+        drawOval(eye, androidx.compose.ui.geometry.Offset(w * 0.70f - r, h * 0.50f - r * 1.15f), androidx.compose.ui.geometry.Size(r * 2f, r * 2.3f))
     }
 }
 
@@ -253,26 +282,24 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
         MText("Metro Player v$version", 14, Modifier.padding(top = 28.dp), color = c.subtle)
         MText("сделано с любовью к музыке", 14, Modifier.padding(top = 2.dp), color = c.inactive)
 
-        // ── Discord-сервер проекта (самый низ экрана) ──
-        Box(
-            Modifier
-                .padding(top = 28.dp)
-                .fillMaxWidth()
-                .height(110.dp)
-                .metroPress(tilt = true, onClick = {
-                    try {
-                        ctx.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, "не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
-                    }
-                })
-                .skinBg(Color(0xFF5865F2))
-                .padding(12.dp)
-        ) {
-            Big("Discord")
-            Label("сервер проекта · нажмите, чтобы зайти")
+        // ── Discord-сервер проекта (самый низ экрана): живая плитка с иконкой ──
+        val openDiscord = {
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+            FlipTile(
+                maxWidth, (maxWidth - 6.dp) / 2, Color(0xFF5865F2), 4000, 600,
+                listOf(
+                    { DiscordGlyph(Modifier.align(Alignment.TopStart)); Label("Discord · сервер проекта") },
+                    { Big("Discord"); Label("общаемся, ищем баги, делимся идеями") },
+                    { Big("зайти"); Label("нажмите на плитку, чтобы открыть сервер") }
+                ),
+                onClick = openDiscord
+            )
         }
 
         Spacer(Modifier.height(32.dp))

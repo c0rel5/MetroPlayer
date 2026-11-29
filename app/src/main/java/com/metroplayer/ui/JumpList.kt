@@ -106,6 +106,7 @@ fun <T> JumpLazyList(
         }
 
         if (open) {
+          androidx.compose.runtime.CompositionLocalProvider(LocalEnterPlayed provides remember { mutableSetOf<Int>() }) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -139,6 +140,7 @@ fun <T> JumpLazyList(
                     }
                 }
             }
+          }
         }
     }
 }

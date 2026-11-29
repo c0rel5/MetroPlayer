@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -225,22 +226,26 @@ fun Modifier.metroPress(
  * с задержкой по номеру ([index]) — получается каскад. Элементы дальше [maxAnimated] не анимируются,
  * чтобы длинный список не «дёргался» при прокрутке.
  */
+/** Какие строки экрана уже «влетели». Свой набор у каждого захода на экран: вернулись на экран — анимация снова. */
+val LocalEnterPlayed = compositionLocalOf<MutableSet<Int>?> { null }
+
 @Composable
 fun Modifier.metroEnter(index: Int, stepMs: Int = 45, maxAnimated: Int = 14, tiltDeg: Float = 55f): Modifier {
     // Анимация нужна только первым строкам. Остальные при прокрутке не получают ни состояния, ни слоя —
     // это убирает лаги при быстрой прокрутке длинных списков.
     if (index !in 0 until maxAnimated) return this
-    // Строка «влетает» один раз; rememberSaveable переживает выход строки за экран внутри LazyColumn,
-    // поэтому при прокрутке назад первые строки не влетают заново.
-    var played by rememberSaveable { mutableStateOf(false) }
-    var done by remember { mutableStateOf(played) }
-    val p = remember { Animatable(if (played) 1f else 0f) }
+    // Строка «влетает» один раз за заход на экран: если она вышла за край при прокрутке и вернулась,
+    // заново не влетает. А при каждом новом заходе на экран (набор новый) анимация играет снова.
+    val playedSet = LocalEnterPlayed.current
+    val already = remember { playedSet?.contains(index) == true }
+    var done by remember { mutableStateOf(already) }
+    val p = remember { Animatable(if (already) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!played) {
+        if (!already) {
             delay(index * stepMs.toLong())
             p.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
         }
-        played = true
+        playedSet?.add(index)
         done = true
     }
     // когда анимация закончилась, отдельный слой строке больше не нужен
@@ -496,34 +501,59 @@ fun MetroPivot(
             }
         }
         // Соседние страницы собираются заранее, поэтому при листании ничего не «выпрыгивает» с задержкой.
-        // Строки списков внутри (pivotFeather) чуть отстают друг от друга по ходу пальца — «перья»:
-        // движение целиком зависит от положения пальца, без таймеров, и всегда приходит в ровное состояние.
+        // Когда вкладка становится текущей, её строки заново влетают каскадом (pivotFeather);
+        // когда вкладка целиком ушла за экран, строки возвращаются в исходное положение для следующего раза.
         HorizontalPager(
             state = state,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             beyondViewportPageCount = 1
         ) { page ->
-            val offset = remember(state, page) { { (state.currentPage - page) + state.currentPageOffsetFraction } }
-            CompositionLocalProvider(LocalPivotOffset provides offset) { content(page) }
+            var entered by remember(state, page) { mutableStateOf(state.currentPage == page) }
+            LaunchedEffect(state, page) {
+                snapshotFlow {
+                    val cur = state.currentPage == page
+                    val gone = abs(state.currentPage - page + state.currentPageOffsetFraction) >= 1f
+                    if (cur) 1 else if (gone) 0 else -1
+                }.collect { v ->
+                    if (v == 1) entered = true else if (v == 0) entered = false
+                }
+            }
+            val enteredNow = remember(state, page) { { entered } }
+            CompositionLocalProvider(LocalPivotEntered provides enteredNow) { content(page) }
         }
     }
 }
 
-/** Положение страницы относительно экрана в страницах (0 — страница на месте, ±1 — целая страница сбоку). */
-val LocalPivotOffset = compositionLocalOf<(() -> Float)?> { null }
+/** true, пока вкладка пивота текущая; false, когда она целиком ушла за экран. */
+val LocalPivotEntered = compositionLocalOf<(() -> Boolean)?> { null }
 
-/** Строка списка в «пивоте»: при листании едет с небольшим опозданием, чем ниже строка, тем сильнее. */
+/**
+ * Строка списка во вкладке пивота: каждый раз, когда вкладка становится текущей, строки влетают каскадом
+ * (справа, с поворотом вокруг левого края), чем ниже строка, тем позже. Пока вкладка за экраном, строки
+ * ждут в исходном положении, но не прозрачные совсем, чтобы въезжающая вкладка не была пустой.
+ */
 @Composable
 fun Modifier.pivotFeather(index: Int): Modifier {
-    val offset = LocalPivotOffset.current ?: return this
+    val entered = LocalPivotEntered.current ?: return this
     if (index < 0) return this
+    val p = remember { Animatable(if (entered()) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { entered() }.collect { e ->
+            if (e) {
+                delay(min(index, 12) * 32L)
+                p.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+            } else {
+                p.snapTo(0f)
+            }
+        }
+    }
     return this.graphicsLayer {
-        val o = offset()
-        val a = abs(o).coerceIn(0f, 1f)
-        if (a == 0f) return@graphicsLayer
-        val k = 0.07f + 0.035f * min(index, 10)
-        translationX = -o * size.width * k
-        alpha = 1f - 0.5f * a
+        val v = p.value
+        alpha = 0.3f + 0.7f * v
+        rotationY = (1f - v) * -38f
+        translationX = (1f - v) * 44.dp.toPx()
+        transformOrigin = TransformOrigin(0f, 0.5f)
+        cameraDistance = 14f * density
     }
 }
 

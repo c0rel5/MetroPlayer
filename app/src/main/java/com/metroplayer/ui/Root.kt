@@ -126,14 +126,16 @@ private fun Navigator(app: MetroApp) {
                     }
                 }
         ) {
-            ScreenHost(
-                screen = screen,
-                app = app,
-                push = push,
-                pop = pop,
-                onAdd = { id -> dialog = DialogKind.AddToPlaylist(id) },
-                onNewPlaylist = { dialog = DialogKind.NewPlaylist(null) }
-            )
+            CompositionLocalProvider(LocalEnterPlayed provides remember { mutableSetOf<Int>() }) {
+                ScreenHost(
+                    screen = screen,
+                    app = app,
+                    push = push,
+                    pop = pop,
+                    onAdd = { id -> dialog = DialogKind.AddToPlaylist(id) },
+                    onNewPlaylist = { dialog = DialogKind.NewPlaylist(null) }
+                )
+            }
         }
     }
 

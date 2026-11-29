@@ -1,6 +1,10 @@
-## Metro Player 2.11
+## Metro Player 2.11.1
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.11.1 · Fixed
+- **Entry animations no longer stop working.** Tiles and rows used to fly in only the first time and then never again. Now they fly in every time you open a screen, and every time you swipe to a tab (queue, history), one after another. Scrolling a list does not replay them.
+- **The Discord tile is alive now.** It has the Discord icon and flips between three faces like the other tiles in *about*. Tap it to open the project server.
 
 ### New in 2.11
 - **Discord.** A new tile at the very bottom of *about*: it opens the project server.
