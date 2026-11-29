@@ -67,6 +67,11 @@ object ClipMaker {
     private const val H = 1280
     private const val FPS = 30
 
+    /** Задержка AAC-кодера (1024 отсчёта при 44,1 кГц ≈ 23 мс): без поправки звук идёт чуть позже картинки. */
+    private const val AAC_DELAY_US = 23_000L
+    /** Строка выезжает на своё место заранее и к моменту пения уже стоит на месте. */
+    private const val GLIDE_MS = 380L
+
     private class Sample(val data: ByteArray, val ptsUs: Long, val flags: Int)
     private class Encoded(val format: MediaFormat, val samples: List<Sample>)
     private class Pcm(val data: ByteArray, val rate: Int, val channels: Int)
@@ -201,6 +206,15 @@ object ClipMaker {
             enc.signalEndOfInputStream()
             drain(true)
             onProgress(1f)
+            // Кодер мог выбросить пару кадров: тогда метки «кадр / 30 с» уехали бы и картинка отстала бы
+            // от звука. Выравниваем метки так, чтобы видео длилось ровно столько же, сколько звук.
+            if (out.size > 1 && out.size != frames) {
+                val total = frames * 1_000_000L / FPS
+                for (k in out.indices) {
+                    val o = out[k]
+                    out[k] = Sample(o.data, k * total / out.size, o.flags)
+                }
+            }
             return Encoded(outFormat ?: throw IOException("видеокодер не вернул формат"), out)
         } finally {
             try {
@@ -404,7 +418,7 @@ object ClipMaker {
                         ob.limit(info.offset + info.size)
                         val arr = ByteArray(info.size)
                         ob.get(arr)
-                        out.add(Sample(arr, info.presentationTimeUs, 0))
+                        out.add(Sample(arr, (info.presentationTimeUs - AAC_DELAY_US).coerceAtLeast(0L), 0))
                     }
                     enc.releaseOutputBuffer(oi, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
@@ -685,12 +699,15 @@ object ClipMaker {
             val lines = lyrics!!.lines
             val pos = tMs + startMs + lyricsShiftMs
             val idx = lines.indexOfLast { it.timeMs <= pos }
-            var s = if (idx < 0) -1f else idx.toFloat()
-            if (idx >= 0) {
-                val dt = pos - lines[idx].timeMs
-                if (dt < 420L) {
-                    val p = (dt / 420f).coerceIn(0f, 1f)
-                    s = (idx - 1) + p * p * (3f - 2f * p)
+            // Прокрутка идёт с опережением: строка плывёт на место за GLIDE_MS ДО своего времени
+            // и к началу пения уже на месте (раньше она только начинала ехать в момент пения).
+            val gi = lines.indexOfLast { it.timeMs - GLIDE_MS <= pos }
+            var s = if (gi < 0) -1f else gi.toFloat()
+            if (gi >= 0) {
+                val dt = pos - (lines[gi].timeMs - GLIDE_MS)
+                if (dt < GLIDE_MS) {
+                    val p = (dt / GLIDE_MS.toFloat()).coerceIn(0f, 1f)
+                    s = (gi - 1) + p * p * (3f - 2f * p)
                 }
             }
             val slot = 134f
@@ -715,7 +732,11 @@ object ClipMaker {
                     val bright = layoutFor(brightCache, brightLine, k, text)
                     val start = lines[k].timeMs
                     val end = lines.getOrNull(k + 1)?.timeMs ?: (start + 5000L)
-                    val dur = min(end - start, 8000L).coerceAtLeast(600L)
+                    val gap = (end - start).coerceAtLeast(300L)
+                    // Допеваем строку примерно за 75 мс на символ, но не дольше, чем до следующей строки
+                    // (раньше заливка растягивалась на весь промежуток, и слова отставали от голоса).
+                    val sung = (text.length * 75L).coerceAtLeast(900L)
+                    val dur = min(sung, (gap * 0.95f).toLong()).coerceAtLeast(300L)
                     val f = ((pos - start) / dur.toFloat()).coerceIn(0f, 1f)
                     var total = 0f
                     for (li in 0 until bright.lineCount) total += bright.getLineRight(li) - bright.getLineLeft(li)

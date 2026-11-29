@@ -3,7 +3,9 @@ package com.metroplayer.ui
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -101,6 +103,7 @@ fun SnowOverlay(holder: SnowHolder) {
     val cols = 40
     val pile = remember { FloatArray(40) }
     val maxPile = 16f * density
+    val statusH = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
 
     LaunchedEffect(size) {
         if (size.width == 0 || size.height == 0) return@LaunchedEffect
@@ -175,5 +178,33 @@ fun SnowOverlay(holder: SnowHolder) {
         path.lineTo(w, h)
         path.close()
         drawPath(path, white.copy(alpha = 0.95f))
+
+        // сугроб на строке состояния: холмик лежит на нижней кромке полоски (чуть заходит на неё
+        // снизу вверх, под значки не лезет) и свисает на экран приложения; растёт вместе со снегом
+        if (statusH > 0f) {
+            val k = holder.amount.coerceIn(0f, 1f)
+            val up = statusH * 0.24f * k
+            val down = 8f * density * k
+            if (up + down > 1.5f) {
+                val top = Path()
+                val step = 8f * density
+                top.moveTo(0f, statusH + down * 0.4f)
+                var x = 0f
+                while (x <= w) {
+                    val wave = 0.55f + 0.45f * sin(x * 0.011f + 0.6f) * cos(x * 0.0047f + 1.3f)
+                    top.lineTo(x, statusH - up * wave.coerceIn(0.2f, 1f))
+                    x += step
+                }
+                top.lineTo(w, statusH + down * 0.4f)
+                x = w
+                while (x >= 0f) {
+                    val wave = 0.5f + 0.5f * sin(x * 0.037f + 2f) * cos(x * 0.019f)
+                    top.lineTo(x, statusH + down * wave.coerceIn(0.15f, 1f))
+                    x -= step
+                }
+                top.close()
+                drawPath(top, white.copy(alpha = 0.96f))
+            }
+        }
     }
 }

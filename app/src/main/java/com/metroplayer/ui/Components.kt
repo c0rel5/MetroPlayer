@@ -469,7 +469,31 @@ fun MetroPivot(
                 }
             }
         }
-        HorizontalPager(state = state, modifier = Modifier.weight(1f).fillMaxWidth()) { page -> content(page) }
+        // Соседние страницы собираются заранее (иначе при листании справа въезжала пустота, а строки
+        // «выпрыгивали» с задержкой), а каждая страница плавно проявляется и разворачивается строго
+        // по движению пальца: так входят все вкладки одинаково, без каскадов и рывков.
+        HorizontalPager(
+            state = state,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            beyondViewportPageCount = 1
+        ) { page ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val off = (state.currentPage - page) + state.currentPageOffsetFraction
+                        val a = abs(off).coerceIn(0f, 1f)
+                        val e = a * a * (3f - 2f * a)
+                        alpha = 1f - 0.75f * e
+                        val sc = 1f - 0.05f * e
+                        scaleX = sc
+                        scaleY = sc
+                        rotationY = off * -14f
+                        transformOrigin = TransformOrigin(if (off > 0f) 1f else 0f, 0.5f)
+                        cameraDistance = 16f * density
+                    }
+            ) { content(page) }
+        }
     }
 }
 
