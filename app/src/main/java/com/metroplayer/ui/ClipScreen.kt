@@ -132,10 +132,16 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
             Box(Modifier.fillMaxWidth().height(6.dp).background(c.inactive)) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(6.dp).background(c.accent))
             }
-            MText(
-                "создаём видео… ${(progress * 100).toInt()}%", 16,
-                Modifier.padding(top = 10.dp), color = c.subtle
-            )
+            androidx.compose.foundation.layout.Row(
+                Modifier.padding(top = 10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                MetroProgressRing(22.dp)
+                MText(
+                    "создаём видео… ${(progress * 100).toInt()}%", 16,
+                    Modifier.padding(start = 12.dp), color = c.subtle
+                )
+            }
             MText("Не закрывайте этот экран, пока идёт создание.", 14, Modifier.padding(top = 4.dp), color = c.subtle)
             MetroTextButton("отмена", null, Modifier.padding(top = 12.dp)) { job?.cancel() }
         } else {

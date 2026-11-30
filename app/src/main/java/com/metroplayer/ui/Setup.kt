@@ -32,10 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metroplayer.MetroApp
 import com.metroplayer.SkinIcons
 
-private const val SETUP_PAGES = 5
+private const val SETUP_PAGES = 6
 
 /**
  * Мастер первой настройки в духе установки Windows: крупные заголовки, по одной теме на странице,
@@ -69,9 +70,10 @@ fun SetupWizard(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) 
                 ) {
                     when (p) {
                         0 -> WelcomePage()
-                        1 -> LookPage(app)
-                        2 -> HomePage(app)
-                        3 -> PlayerPage(app)
+                        1 -> NamePage(app)
+                        2 -> LookPage(app)
+                        3 -> HomePage(app)
+                        4 -> PlayerPage(app)
                         else -> AccessPage(granted, requestPermission)
                     }
                 }
@@ -153,10 +155,52 @@ private fun WelcomePage() {
 }
 
 @Composable
+private fun NamePage(app: MetroApp) {
+    val c = Metro.colors
+    val store = app.store
+    var name by rememberSaveable { androidx.compose.runtime.mutableStateOf(store.userName) }
+    PageTitle(
+        "ШАГ 1 ИЗ 5", "как вас зовут?",
+        "Плеер будет здороваться с вами на главном экране: «добрый вечер, имя». Можно оставить пустым."
+    )
+    androidx.compose.foundation.text.BasicTextField(
+        value = name,
+        onValueChange = {
+            name = it.take(24)
+            store.setUserName(name)
+        },
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(
+            color = c.fg,
+            fontSize = 26.sp,
+            fontFamily = MetroFont,
+            fontWeight = FontWeight.Light
+        ),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words,
+            imeAction = androidx.compose.ui.text.input.ImeAction.Done
+        ),
+        modifier = Modifier.fillMaxWidth().skinBorder(2.dp, c.inactive).padding(14.dp),
+        decorationBox = { inner ->
+            Box {
+                if (name.isEmpty()) MText("ваше имя", 26, color = c.inactive)
+                inner()
+            }
+        }
+    )
+    Spacer(Modifier.height(20.dp))
+    SettingToggle(
+        "показывать приветствие", "Его можно отключить в любой момент в настройках.",
+        store.greetingOn
+    ) { store.chooseGreetingOn(!store.greetingOn) }
+}
+
+@Composable
 private fun LookPage(app: MetroApp) {
     val c = Metro.colors
     val store = app.store
-    PageTitle("ШАГ 1 ИЗ 4", "внешний вид", "Стиль, тема и цвет акцента.")
+    PageTitle("ШАГ 2 ИЗ 5", "внешний вид", "Стиль, тема и цвет акцента.")
     OptionGroup(
         "стиль",
         listOf("Metro" to 0, "Windows 7" to 1, "Aero" to 2, "Material You" to 3),
@@ -195,7 +239,7 @@ private fun LookPage(app: MetroApp) {
 @Composable
 private fun HomePage(app: MetroApp) {
     val store = app.store
-    PageTitle("ШАГ 2 ИЗ 4", "главный экран", "Какие плитки показывать. Скрытые останутся в меню «···».")
+    PageTitle("ШАГ 3 ИЗ 5", "главный экран", "Какие плитки показывать. Скрытые останутся в меню «···».")
     SettingToggle(
         "значки на плитках", "Рисунок рядом с числом на плитках.",
         store.tileIcons
@@ -215,7 +259,7 @@ private fun HomePage(app: MetroApp) {
 @Composable
 private fun PlayerPage(app: MetroApp) {
     val store = app.store
-    PageTitle("ШАГ 3 ИЗ 4", "плеер", "Что включить при воспроизведении.")
+    PageTitle("ШАГ 4 ИЗ 5", "плеер", "Что включить при воспроизведении.")
     SettingToggle(
         "кнопки под обложкой", "Перемешать, повтор и избранное на экране «сейчас играет».",
         store.quickBar
@@ -247,7 +291,7 @@ private fun PlayerPage(app: MetroApp) {
 @Composable
 private fun AccessPage(granted: Boolean, requestPermission: () -> Unit) {
     val c = Metro.colors
-    PageTitle("ШАГ 4 ИЗ 4", "доступ к музыке", "Чтобы плеер увидел ваши треки, ему нужно разрешение на чтение аудиофайлов.")
+    PageTitle("ШАГ 5 ИЗ 5", "доступ к музыке", "Чтобы плеер увидел ваши треки, ему нужно разрешение на чтение аудиофайлов.")
     if (granted) {
         MText("доступ разрешён", 22, Modifier.padding(top = 8.dp), FontWeight.SemiBold, c.accent)
         MText("Всё готово. Нажмите «готово», и плеер найдёт вашу музыку.", 16, Modifier.padding(top = 8.dp), color = c.subtle)

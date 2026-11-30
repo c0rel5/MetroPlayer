@@ -165,6 +165,32 @@ class Store(context: Context) {
         prefs.edit().putBoolean("tileIcons", v).apply()
     }
 
+    // Приветствие на главном экране: «добрый вечер, имя». Без имени не показывается вообще,
+    // поэтому у тех, кто обновился со старой версии, на экране ничего не появляется; выключается в настройках.
+    var userName by mutableStateOf(prefs.getString("userName", "") ?: "")
+        private set
+    var greetingOn by mutableStateOf(prefs.getBoolean("greetingOn", true))
+        private set
+
+    fun setUserName(v: String) {
+        userName = v.take(24)
+        prefs.edit().putString("userName", userName).apply()
+    }
+
+    fun chooseGreetingOn(v: Boolean) {
+        greetingOn = v
+        prefs.edit().putBoolean("greetingOn", v).apply()
+    }
+
+    // кружок из точек при загрузке; выключенный нигде не рисуется
+    var loadingRing by mutableStateOf(prefs.getBoolean("loadingRing", true))
+        private set
+
+    fun chooseLoadingRing(v: Boolean) {
+        loadingRing = v
+        prefs.edit().putBoolean("loadingRing", v).apply()
+    }
+
     // вести ли журнал прослушиваний (статистика и Daily Mix)
     var statsOn by mutableStateOf(prefs.getBoolean("statsOn", true))
         private set

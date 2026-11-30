@@ -78,6 +78,9 @@ class CastController(private val context: Context, private val player: PlayerCon
     /** Итог последнего поиска, когда ничего не нашли: сколько ответов пришло из сети. */
     var note by mutableStateOf("")
         private set
+    /** Что сейчас происходит с трансляцией (для диагностики): «приёмник запущен», «устройство скачивает трек»… */
+    var status by mutableStateOf("")
+        private set
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -257,6 +260,7 @@ class CastController(private val context: Context, private val player: PlayerCon
         stopRemote(active)
         active = dev
         sentId = -1L
+        status = "подключаюсь…"
         ensureServer()
         player.setVolume(0f)
     }
@@ -265,6 +269,7 @@ class CastController(private val context: Context, private val player: PlayerCon
         val dev = active ?: return
         active = null
         sentId = -1L
+        status = ""
         player.setVolume(1f)
         stopRemote(dev)
     }
@@ -334,7 +339,12 @@ class CastController(private val context: Context, private val player: PlayerCon
             val err = runCatching {
                 var c = cv2
                 if (c == null || !c.isOpen) {
-                    c = CastV2(dev.host, dev.port) { main.post { if (active == dev) { explain("«${dev.name}» отключилось"); disconnect() } } }
+                    c = CastV2(
+                        dev.host, dev.port,
+                        onEvent = { ev -> main.post { status = ev } },
+                        onError = { msg -> fail("«${dev.name}»: $msg") },
+                        onClosed = { main.post { if (active == dev) { explain("«${dev.name}» отключилось"); disconnect() } } }
+                    )
                     c.open()
                     cv2 = c
                 }
@@ -378,8 +388,20 @@ class CastController(private val context: Context, private val player: PlayerCon
         action(dev, "Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
     }
 
-    private fun mimeOf(t: Track): String = context.contentResolver.getType(t.uri)
-        ?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+    private fun mimeOf(t: Track): String = normMime(context.contentResolver.getType(t.uri))
+
+    /** Приёмнику Google нужны «чистые» типы: audio/flac, а не audio/x-flac, audio/wav, а не audio/x-wav и т. п. */
+    private fun normMime(raw: String?): String {
+        val m = raw?.takeIf { it.startsWith("audio/") } ?: return "audio/mpeg"
+        return when (m) {
+            "audio/x-flac" -> "audio/flac"
+            "audio/x-wav", "audio/wave", "audio/vnd.wave" -> "audio/wav"
+            "audio/x-m4a", "audio/m4a" -> "audio/mp4"
+            "audio/mpeg3", "audio/x-mpeg-3", "audio/mp3" -> "audio/mpeg"
+            "audio/x-ogg", "application/ogg" -> "audio/ogg"
+            else -> m
+        }
+    }
 
     // ---------------------------------------------------------------- SOAP
 
@@ -462,6 +484,12 @@ class CastController(private val context: Context, private val player: PlayerCon
             if (l.isEmpty()) break
             if (l.startsWith("range:", ignoreCase = true)) range = l.substringAfter(':').trim()
         }
+        if (method == "OPTIONS") {
+            out.write(("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Range, Content-Type\r\n" +
+                "Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1))
+            out.flush()
+            return
+        }
         val seg = parts[1].substringBefore('?').split('/').filter { it.isNotEmpty() }
         // /t/<токен>/<id> — звук, /a/<токен>/<id> — обложка. Чужие запросы без токена не обслуживаем.
         if (seg.size != 3 || seg[1] != token || (seg[0] != "t" && seg[0] != "a")) return reply(out, 404, "Not Found")
@@ -484,8 +512,9 @@ class CastController(private val context: Context, private val player: PlayerCon
                 else Unit
             }
             if (start >= total) return reply(out, 416, "Range Not Satisfiable")
-            val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+            val mime = normMime(context.contentResolver.getType(uri))
             val len = end - start + 1
+            if (method != "HEAD" && start == 0L) main.post { status = "устройство скачивает трек" }
             val h = StringBuilder()
             h.append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
             h.append("Content-Type: $mime\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n")

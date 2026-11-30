@@ -1,3 +1,33 @@
+## Metro Player 2.14.2
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.14.2 · Fixed
+- **With the loading ring turned off, everything is as before:** the home screen shows the old running dots while the library loads, and the other places show only text.
+
+## Metro Player 2.14.1
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.14.1 · Changed
+- **The loading ring can be turned off.** **Settings → home screen → loading ring.** When it is off, the ring is not shown anywhere.
+
+## Metro Player 2.14
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.14 · New
+- **One loading indicator for the whole app: a ring of dots like in Windows 8/10.** It is used when the library loads, when searching for devices nearby (in the menu row), when looking for lyrics and while a video clip is being made.
+- **A greeting on the home screen.** The first-run setup now asks "how are you called?"; the home screen then says "good morning / good afternoon / good evening / good night, name" depending on the time. It is easy to turn off: **settings → home screen → greeting**, where you can also change the name. Without a name nothing is shown, so after updating from an older version the home screen stays exactly as it was.
+
+## Metro Player 2.13.1
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.13.1 · Fixed
+- **Google Cast: errors are no longer silent.** If the device rejects or cannot play a track, the player says so and returns the sound to the phone. While casting, the device list shows a status line ("receiver started", "device is downloading the track", "status: PLAYING"…).
+- **Google Cast: correct file types.** `audio/x-flac`, `audio/x-wav` and similar are sent as `audio/flac`, `audio/wav`, which the Google receiver expects, and the built-in server now answers CORS preflight requests.
+
 ## Metro Player 2.13
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

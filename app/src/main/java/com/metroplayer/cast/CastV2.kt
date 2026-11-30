@@ -22,7 +22,13 @@ import javax.net.ssl.X509TrustManager
  * TLS без проверки сертификата: устройство Cast показывает самоподписанный сертификат, а мы говорим только
  * с адресом из локальной сети, который сами нашли через mDNS.
  */
-class CastV2(private val host: String, private val port: Int, private val onClosed: () -> Unit) {
+class CastV2(
+    private val host: String,
+    private val port: Int,
+    private val onEvent: (String) -> Unit,
+    private val onError: (String) -> Unit,
+    private val onClosed: () -> Unit
+) {
 
     private companion object {
         const val NS_CONNECTION = "urn:x-cast:com.google.cast.tp.connection"
@@ -45,6 +51,7 @@ class CastV2(private val host: String, private val port: Int, private val onClos
     @Volatile private var transportId: String? = null
     @Volatile private var mediaSessionId: Int? = null
     @Volatile private var loadError: String? = null
+    @Volatile private var loading = false
 
     val isOpen get() = !closed && sock != null
 
@@ -77,6 +84,7 @@ class CastV2(private val host: String, private val port: Int, private val onClos
         if (transportId != null) return
         send("receiver-0", NS_RECEIVER, JSONObject().put("type", "LAUNCH").put("appId", APP_DEFAULT_MEDIA).put("requestId", next()).toString())
         waitFor(10_000) { transportId != null } || error("приёмник не запустился")
+        onEvent("приёмник запущен")
         send(transportId!!, NS_CONNECTION, """{"type":"CONNECT"}""")
     }
 
@@ -84,6 +92,7 @@ class CastV2(private val host: String, private val port: Int, private val onClos
         launch()
         mediaSessionId = null
         loadError = null
+        loading = true
         val meta = JSONObject()
             .put("metadataType", 3)
             .put("title", title).put("artist", artist).put("albumName", album)
@@ -96,7 +105,9 @@ class CastV2(private val host: String, private val port: Int, private val onClos
             .put("autoplay", autoplay)
             .put("currentTime", posMs / 1000.0)
         send(transportId!!, NS_MEDIA, msg.toString())
+        onEvent("трек отправлен, жду ответ")
         waitFor(12_000) { mediaSessionId != null || loadError != null }
+        loading = false
         loadError?.let { error(it) }
         if (mediaSessionId == null) error("устройство не ответило на загрузку")
     }
@@ -168,11 +179,19 @@ class CastV2(private val host: String, private val port: Int, private val onClos
             NS_MEDIA -> when (j.optString("type")) {
                 "MEDIA_STATUS" -> j.optJSONArray("status")?.optJSONObject(0)?.let {
                     if (it.has("mediaSessionId")) mediaSessionId = it.getInt("mediaSessionId")
-                    if (it.optString("idleReason") == "ERROR") loadError = "устройство не смогло воспроизвести трек"
+                    val ps = it.optString("playerState")
+                    val idle = it.optString("idleReason")
+                    onEvent("статус: $ps${if (idle.isNotEmpty()) " ($idle)" else ""}")
+                    if (idle == "ERROR") reportError("устройство не смогло воспроизвести трек")
                 }
-                "LOAD_FAILED", "INVALID_REQUEST", "LOAD_CANCELLED" -> loadError = "устройство отклонило трек"
+                "LOAD_FAILED", "INVALID_REQUEST", "LOAD_CANCELLED" -> reportError("устройство отклонило трек (${j.optString("type")}${j.optString("reason").let { r -> if (r.isEmpty()) "" else ", $r" }})")
             }
         }
+    }
+
+    /** Во время загрузки ошибка возвращается из load(), позже — через onError. */
+    private fun reportError(msg: String) {
+        if (loading) loadError = msg else onError(msg)
     }
 
     // ---------------------------------------------------------------- отправка

@@ -127,6 +127,7 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
     if (text == null) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
             MText("для этого трека текста пока нет", 20, color = c.subtle)
+            if (busy) MetroProgressRing(26.dp, modifier = Modifier.padding(top = 12.dp))
             TextButton(if (busy) "поиск…" else "найти в интернете", enabled = !busy, onClick = search)
             TextButton("выбрать файл .lrc / .txt") { picker.launch(arrayOf("*/*")) }
             msg?.let { MText(it, 16, Modifier.padding(top = 16.dp), color = c.accent) }
@@ -144,6 +145,7 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
 
     val actions: @Composable () -> Unit = {
         Column(Modifier.padding(top = 20.dp)) {
+            if (busy) MetroProgressRing(22.dp, modifier = Modifier.padding(bottom = 6.dp))
             LinkText(if (busy) "поиск…" else "найти заново") { search() }
             LinkText("выбрать файл .lrc / .txt") { picker.launch(arrayOf("*/*")) }
             LinkText("удалить текст") {

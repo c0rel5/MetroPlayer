@@ -745,6 +745,44 @@ fun <T> OptionGroup(
     }
 }
 
+/**
+ * Индикатор загрузки как в Windows 8/10: пять точек по очереди срываются с верхней точки, разгоняются,
+ * бегут по кругу и снова собираются наверху. Один на всё приложение.
+ */
+/** Включён ли кружок загрузки в настройках. */
+@Composable
+fun ringEnabled(): Boolean =
+    (androidx.compose.ui.platform.LocalContext.current.applicationContext as? com.metroplayer.MetroApp)?.store?.loadingRing ?: true
+
+@Composable
+fun MetroProgressRing(
+    size: androidx.compose.ui.unit.Dp = 32.dp,
+    color: Color = Metro.colors.accent,
+    modifier: Modifier = Modifier
+) {
+    if (!ringEnabled()) return
+    val t = rememberInfiniteTransition(label = "ring")
+    val phase by t.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+        label = "ringPhase"
+    )
+    Canvas(modifier.size(size)) {
+        val r = this.size.minDimension / 2f
+        val dot = r * 0.24f
+        val orbit = r - dot
+        val pi = Math.PI.toFloat()
+        for (i in 0 until 5) {
+            val q = (((phase - i * 0.055f) % 1f) + 1f) % 1f
+            val m = (q / 0.75f).coerceIn(0f, 1f)
+            val e = m * m * (3f - 2f * m)               // медленно в начале и в конце, быстро посередине
+            val a = -pi / 2f + 2f * pi * e
+            drawCircle(color, dot, Offset(center.x + orbit * kotlin.math.cos(a), center.y + orbit * kotlin.math.sin(a)))
+        }
+    }
+}
+
 /** Индикатор «бегущие точки» из Windows Phone. */
 @Composable
 fun MetroProgressDots(modifier: Modifier = Modifier) {
@@ -861,7 +899,7 @@ fun MiniPlayerBar(
 
 /* ───────────────────────── меню приложения ───────────────────────── */
 
-class MenuEntry(val label: String, val onClick: () -> Unit)
+class MenuEntry(val label: String, val loading: Boolean = false, val onClick: () -> Unit)
 
 @Composable
 fun MetroMenu(visible: Boolean, items: List<MenuEntry>, header: String? = null, onDismiss: () -> Unit) {
@@ -897,8 +935,7 @@ fun MetroMenu(visible: Boolean, items: List<MenuEntry>, header: String? = null, 
                     )
                 }
                 items.forEach { e ->
-                    MText(
-                        e.label, 20,
+                    Row(
                         Modifier
                             .fillMaxWidth()
                             .metroPress(pressScale = 0.97f) {
@@ -906,8 +943,16 @@ fun MetroMenu(visible: Boolean, items: List<MenuEntry>, header: String? = null, 
                                 e.onClick()
                             }
                             .padding(vertical = 12.dp),
-                        color = Color.White, align = androidx.compose.ui.text.style.TextAlign.End
-                    )
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // у пунктов, где что-то загружается, слева крутится кружок из точек
+                        if (e.loading && ringEnabled()) {
+                            MetroProgressRing(22.dp, Color.White)
+                            Spacer(Modifier.width(14.dp))
+                        }
+                        MText(e.label, 20, color = Color.White, align = androidx.compose.ui.text.style.TextAlign.End)
+                    }
                 }
             }
         }

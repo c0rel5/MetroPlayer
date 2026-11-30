@@ -128,6 +128,9 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
             val label = if (d.isCast) "${d.name} · Cast" else d.name
             add(MenuEntry(if (d == active) "$label  ●" else label) { app.cast.connect(d) })
         }
+        if (active != null && app.cast.status.isNotEmpty()) {
+            add(MenuEntry("● ${app.cast.status}") { castMenu = true })
+        }
         app.cast.others.forEach { n ->
             add(MenuEntry("$n (не поддерживается)") {
                 app.cast.explain("AirPlay не поддерживается. Поддерживаются Google Cast и DLNA/UPnP.")
@@ -138,7 +141,7 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
             add(MenuEntry("DLNA не найдено: ${app.cast.note}") { castMenu = true })
         }
         add(
-            MenuEntry(if (app.cast.scanning) "поиск устройств…" else "искать снова") {
+            MenuEntry(if (app.cast.scanning) "поиск устройств…" else "искать снова", loading = app.cast.scanning) {
                 castMenu = true
                 app.cast.startScan()
             }

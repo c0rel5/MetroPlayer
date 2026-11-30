@@ -257,6 +257,18 @@ private fun LiveTile(app: MetroApp, w: Dp, h: Dp, enter: Int, onClick: () -> Uni
     }
 }
 
+/** «Доброе утро / добрый день / добрый вечер / доброй ночи, имя» — по времени на телефоне. */
+private fun greetingFor(name: String): String {
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val hello = when (hour) {
+        in 5..11 -> "доброе утро"
+        in 12..16 -> "добрый день"
+        in 17..22 -> "добрый вечер"
+        else -> "доброй ночи"
+    }
+    return "$hello, $name"
+}
+
 @Composable
 fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
     val c = Metro.colors
@@ -321,8 +333,14 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
                         .pointerInput(Unit) { detectTapGestures(onLongPress = { toggleSnow() }) },
                     lh = 1.1f
                 )
+                if (store.greetingOn && store.userName.isNotBlank()) {
+                    val hello = remember(store.userName) { greetingFor(store.userName.trim()) }
+                    MText(hello, 22, Modifier.padding(bottom = 12.dp), color = c.accent, maxLines = 2)
+                }
                 if (!repo.loaded) {
-                    MetroProgressDots(Modifier.padding(bottom = 12.dp))
+                    // кружок выключен — как раньше: бегущие точки Windows Phone
+                    if (ringEnabled()) MetroProgressRing(30.dp, modifier = Modifier.padding(bottom = 12.dp))
+                    else MetroProgressDots(Modifier.padding(bottom = 12.dp))
                 } else if (repo.tracks.isEmpty()) {
                     MText(
                         "На устройстве не найдено музыки. Добавьте файлы и выберите «обновить библиотеку» в меню «···».",
@@ -809,6 +827,7 @@ fun SearchScreen(app: MetroApp, push: (Screen) -> Unit) {
 fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
     val c = Metro.colors
     val store = app.store
+    var nameDialog by remember { mutableStateOf(false) }
     val gifScope = rememberCoroutineScope()
     var gifMsg by remember { mutableStateOf<String?>(null) }
     val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -921,6 +940,27 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             "плитка статистики", "Если скрыта, статистика остаётся в меню «···» на главном экране.",
             store.showStatsTile
         ) { store.chooseShowStatsTile(!store.showStatsTile) }
+        Spacer(Modifier.height(8.dp))
+        SettingToggle(
+            "приветствие", "«Добрый вечер, имя» над плитками. Показывается только если имя указано.",
+            store.greetingOn
+        ) { store.chooseGreetingOn(!store.greetingOn) }
+        MText(
+            if (store.userName.isBlank()) "указать имя" else "имя: ${store.userName} — изменить", 16,
+            Modifier
+                .padding(top = 10.dp)
+                .metroPress(onClick = { nameDialog = true })
+                .padding(vertical = 6.dp),
+            color = c.accent
+        )
+        if (nameDialog) {
+            NameDialog(store.userName, onSave = { store.setUserName(it.trim()); nameDialog = false }, onDismiss = { nameDialog = false })
+        }
+        Spacer(Modifier.height(8.dp))
+        SettingToggle(
+            "кружок загрузки", "Кружок из точек при загрузке и поиске. Если выключить, он нигде не показывается.",
+            store.loadingRing
+        ) { store.chooseLoadingRing(!store.loadingRing) }
         Spacer(Modifier.height(20.dp))
 
         MText("ЭКВАЛАЙЗЕР", 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
@@ -1086,6 +1126,42 @@ fun NewPlaylistDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
             MText(
                 "создать", 18,
                 Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCreate(name) },
+                color = Color.White, weight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(current) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    MetroDialog("как вас зовут?", onDismiss) {
+        BasicTextField(
+            value = name,
+            onValueChange = { name = it.take(24) },
+            singleLine = true,
+            textStyle = TextStyle(color = Color.White, fontSize = 20.sp, fontFamily = MetroFont, fontWeight = FontWeight.Light),
+            cursorBrush = SolidColor(Color.White),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focus)
+                .skinBorder(2.dp, Color(0xFF8A8A8A))
+                .padding(12.dp)
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.End)
+        ) {
+            MText(
+                "отмена", 18,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
+                color = Color.White
+            )
+            MText(
+                "сохранить", 18,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSave(name) },
                 color = Color.White, weight = FontWeight.SemiBold
             )
         }
