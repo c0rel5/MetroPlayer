@@ -48,8 +48,13 @@ data class CastDevice(
     val name: String,
     val location: String,
     val controlUrl: String,
-    val serviceType: String
-)
+    val serviceType: String,
+    /** Для Google Cast: адрес и порт (обычно 8009). У DLNA-устройств port = 0. */
+    val host: String = "",
+    val port: Int = 0
+) {
+    val isCast get() = port > 0
+}
 
 /**
  * Воспроизведение на устройствах рядом по DLNA/UPnP.
@@ -78,6 +83,7 @@ class CastController(private val context: Context, private val player: PlayerCon
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var scanJob: Job? = null
+    private var cv2: CastV2? = null
 
     private val token = ByteArray(6).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
@@ -172,7 +178,34 @@ class CastController(private val context: Context, private val player: PlayerCon
     /** mDNS: находит телевизоры с Google Cast и AirPlay — их мы не поддерживаем, но можем честно сказать, что они есть. */
     private fun discoverOthers() {
         val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-        val listeners = listOf("_googlecast._tcp" to "Google Cast", "_airplay._tcp" to "AirPlay").map { (type, label) ->
+        val queue = ArrayDeque<NsdServiceInfo>()
+        var resolving = false
+        fun resolveNext() {
+            if (resolving) return
+            val si = queue.removeFirstOrNull() ?: return
+            resolving = true
+            runCatching {
+                nsd.resolveService(si, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {
+                        main.post { resolving = false; resolveNext() }
+                    }
+                    override fun onServiceResolved(r: NsdServiceInfo?) {
+                        main.post {
+                            resolving = false
+                            val host = r?.host?.hostAddress
+                            if (r != null && host != null) {
+                                val fn = r.attributes?.get("fn")?.let { String(it, Charsets.UTF_8) }
+                                val name = fn?.takeIf { it.isNotBlank() } ?: r.serviceName
+                                val dev = CastDevice(name, "cast://$host:${r.port}", "", "", host, r.port)
+                                if (devices.none { it.location == dev.location }) devices = devices + dev
+                            }
+                            resolveNext()
+                        }
+                    }
+                })
+            }.onFailure { resolving = false }
+        }
+        val listeners = listOf("_googlecast._tcp" to true, "_airplay._tcp" to false).map { (type, isCast) ->
             val l = object : NsdManager.DiscoveryListener {
                 override fun onStartDiscoveryFailed(serviceType: String?, errorCode: Int) {}
                 override fun onStopDiscoveryFailed(serviceType: String?, errorCode: Int) {}
@@ -180,14 +213,22 @@ class CastController(private val context: Context, private val player: PlayerCon
                 override fun onDiscoveryStopped(serviceType: String?) {}
                 override fun onServiceLost(serviceInfo: NsdServiceInfo?) {}
                 override fun onServiceFound(serviceInfo: NsdServiceInfo?) {
-                    val n = "${serviceInfo?.serviceName ?: return} — $label"
-                    main.post { if (n !in others) others = others + n }
+                    val si = serviceInfo ?: return
+                    main.post {
+                        if (isCast) {
+                            queue.add(si)
+                            resolveNext()
+                        } else {
+                            val n = "${si.serviceName} — AirPlay"
+                            if (n !in others) others = others + n
+                        }
+                    }
                 }
             }
             runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l) }
             l
         }
-        main.postDelayed({ listeners.forEach { runCatching { nsd.stopServiceDiscovery(it) } } }, 5000)
+        main.postDelayed({ listeners.forEach { runCatching { nsd.stopServiceDiscovery(it) } } }, 6000)
     }
 
     fun explain(msg: String) = main.post { Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
@@ -230,7 +271,16 @@ class CastController(private val context: Context, private val player: PlayerCon
 
     private fun stopRemote(dev: CastDevice?) {
         dev ?: return
-        scope.launch { lock.withLock { runCatching { action(dev, "Stop", "<InstanceID>0</InstanceID>") } } }
+        scope.launch {
+            lock.withLock {
+                if (dev.isCast) {
+                    runCatching { cv2?.stop() }
+                    cv2 = null
+                } else {
+                    runCatching { action(dev, "Stop", "<InstanceID>0</InstanceID>") }
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- синхронизация (вызывается каждые 500 мс)
@@ -251,10 +301,17 @@ class CastController(private val context: Context, private val player: PlayerCon
         } else {
             if (st.isPlaying != sentPlaying) {
                 sentPlaying = st.isPlaying
-                val a = if (st.isPlaying) "Play" else "Pause"
+                val playing = st.isPlaying
                 scope.launch {
                     lock.withLock {
-                        runCatching { action(dev, a, if (a == "Play") "<InstanceID>0</InstanceID><Speed>1</Speed>" else "<InstanceID>0</InstanceID>") }
+                        runCatching {
+                            if (dev.isCast) {
+                                if (playing) cv2?.play() else cv2?.pause()
+                            } else {
+                                val a = if (playing) "Play" else "Pause"
+                                action(dev, a, if (playing) "<InstanceID>0</InstanceID><Speed>1</Speed>" else "<InstanceID>0</InstanceID>")
+                            }
+                        }
                     }
                 }
             }
@@ -273,6 +330,19 @@ class CastController(private val context: Context, private val player: PlayerCon
         val url = "$base/t/$token/${t.id}"
         val art = "$base/a/$token/${t.id}"
         val mime = mimeOf(t)
+        if (dev.isCast) {
+            val err = runCatching {
+                var c = cv2
+                if (c == null || !c.isOpen) {
+                    c = CastV2(dev.host, dev.port) { main.post { if (active == dev) { explain("«${dev.name}» отключилось"); disconnect() } } }
+                    c.open()
+                    cv2 = c
+                }
+                c.load(url, mime, t.title, t.artist, t.album, art, posMs, playing)
+            }.exceptionOrNull()
+            if (err != null) fail("не удалось запустить на «${dev.name}»: ${err.message ?: "ошибка"}")
+            return
+        }
         val didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\"><dc:title>${esc(t.title)}</dc:title>" +
@@ -302,6 +372,7 @@ class CastController(private val context: Context, private val player: PlayerCon
     }
 
     private fun seek(dev: CastDevice, posMs: Long) {
+        if (dev.isCast) { cv2?.seek(posMs); return }
         val s = posMs / 1000
         val target = "%02d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
         action(dev, "Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
@@ -417,7 +488,7 @@ class CastController(private val context: Context, private val player: PlayerCon
             val len = end - start + 1
             val h = StringBuilder()
             h.append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
-            h.append("Content-Type: $mime\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\n")
+            h.append("Content-Type: $mime\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n")
             if (partial) h.append("Content-Range: bytes $start-$end/$total\r\n")
             h.append("transferMode.dlna.org: Streaming\r\n")
             h.append("contentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n")
@@ -450,7 +521,7 @@ class CastController(private val context: Context, private val player: PlayerCon
         val bytes = try {
             context.contentResolver.openInputStream(ContentUris.withAppendedId(art, albumId))?.use { it.readBytes() }
         } catch (e: Exception) { null } ?: return reply(out, 404, "Not Found")
-        out.write(("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.size}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n")
             .toByteArray(Charsets.ISO_8859_1))
         if (method != "HEAD") out.write(bytes)
         out.flush()

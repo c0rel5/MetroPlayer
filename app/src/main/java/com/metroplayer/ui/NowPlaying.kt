@@ -125,11 +125,12 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
         val active = app.cast.active
         add(MenuEntry(if (active == null) "этот телефон  ●" else "этот телефон") { app.cast.disconnect() })
         app.cast.devices.forEach { d ->
-            add(MenuEntry(if (d == active) "${d.name}  ●" else d.name) { app.cast.connect(d) })
+            val label = if (d.isCast) "${d.name} · Cast" else d.name
+            add(MenuEntry(if (d == active) "$label  ●" else label) { app.cast.connect(d) })
         }
         app.cast.others.forEach { n ->
             add(MenuEntry("$n (не поддерживается)") {
-                app.cast.explain("Это устройство не принимает DLNA. Сейчас поддерживается только DLNA/UPnP.")
+                app.cast.explain("AirPlay не поддерживается. Поддерживаются Google Cast и DLNA/UPnP.")
                 castMenu = true
             })
         }

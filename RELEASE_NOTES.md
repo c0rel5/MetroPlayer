@@ -1,3 +1,11 @@
+## Metro Player 2.13
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.13 · New
+- **Google Cast support.** Chromecast, Android TV / Google TV and speakers with Google Cast now appear in **···** → **play on TV…** next to DLNA devices, marked "· Cast". It is built into the player (no Google Play services needed) and uses the standard Google receiver. Pause, seeking and track changes are repeated on the device, just like with DLNA.
+- AirPlay devices are still only listed as "not supported".
+
 ## Metro Player 2.12.1
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
