@@ -127,6 +127,15 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
         app.cast.devices.forEach { d ->
             add(MenuEntry(if (d == active) "${d.name}  ●" else d.name) { app.cast.connect(d) })
         }
+        app.cast.others.forEach { n ->
+            add(MenuEntry("$n (не поддерживается)") {
+                app.cast.explain("Это устройство не принимает DLNA. Сейчас поддерживается только DLNA/UPnP.")
+                castMenu = true
+            })
+        }
+        if (!app.cast.scanning && app.cast.devices.isEmpty() && app.cast.note.isNotEmpty()) {
+            add(MenuEntry("DLNA не найдено: ${app.cast.note}") { castMenu = true })
+        }
         add(
             MenuEntry(if (app.cast.scanning) "поиск устройств…" else "искать снова") {
                 castMenu = true

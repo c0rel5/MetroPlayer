@@ -1,3 +1,11 @@
+## Metro Player 2.12.1
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.12.1 · Fixed
+- **Devices nearby are found more reliably.** The search is now sent through Wi-Fi even when mobile data is on, and asks for more device types.
+- **The device list explains what it sees.** TVs that only support Google Cast or AirPlay are shown as "not supported", and if nothing is found the menu says how many replies came from the network.
+
 ## Metro Player 2.12
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

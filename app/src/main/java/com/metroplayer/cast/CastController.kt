@@ -2,7 +2,11 @@ package com.metroplayer.cast
 
 import android.content.ContentUris
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +34,7 @@ import java.net.DatagramSocket
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -62,6 +67,12 @@ class CastController(private val context: Context, private val player: PlayerCon
         private set
     var active by mutableStateOf<CastDevice?>(null)
         private set
+    /** Устройства, которые видны в сети, но не понимают DLNA (Google Cast, AirPlay): только для подсказки. */
+    var others by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Итог последнего поиска, когда ничего не нашли: сколько ответов пришло из сети. */
+    var note by mutableStateOf("")
+        private set
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -79,6 +90,11 @@ class CastController(private val context: Context, private val player: PlayerCon
             withContext(Dispatchers.Main) {
                 scanning = true
                 devices = listOfNotNull(active)
+                others = emptyList()
+                note = ""
+            }
+            discoverOthers()
+            withContext(Dispatchers.Main) {
             }
             try {
                 discover()
@@ -94,13 +110,19 @@ class CastController(private val context: Context, private val player: PlayerCon
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val mlock = wifi.createMulticastLock("metro-cast").apply { setReferenceCounted(false); acquire() }
         val seenLocations = HashSet<String>()
+        var heard = 0
         try {
-            DatagramSocket().use { sock ->
+            MulticastSocket().use { sock ->
                 sock.soTimeout = 700
+                sock.timeToLive = 4
+                // Если включён и мобильный интернет, Android может отправить поиск мимо Wi-Fi — привязываем сокет к Wi-Fi
+                wifiNetwork()?.let { runCatching { it.bindSocket(sock) } }
                 val group = InetAddress.getByName("239.255.255.250")
                 val targets = listOf(
                     "urn:schemas-upnp-org:service:AVTransport:1",
-                    "urn:schemas-upnp-org:device:MediaRenderer:1"
+                    "urn:schemas-upnp-org:device:MediaRenderer:1",
+                    "urn:schemas-upnp-org:service:RenderingControl:1",
+                    "upnp:rootdevice"
                 )
                 fun sendAll() = targets.forEach { st ->
                     val msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
@@ -119,6 +141,7 @@ class CastController(private val context: Context, private val player: PlayerCon
                     } catch (e: java.net.SocketTimeoutException) {
                         continue
                     }
+                    heard++
                     val text = String(p.data, 0, p.length)
                     val loc = text.lineSequence()
                         .firstOrNull { it.startsWith("location:", ignoreCase = true) }
@@ -134,8 +157,40 @@ class CastController(private val context: Context, private val player: PlayerCon
             }
         } finally {
             if (mlock.isHeld) mlock.release()
+            val n = heard
+            withContext(Dispatchers.Main) {
+                if (devices.isEmpty()) note = if (n == 0) "из сети нет ответов" else "ответов: $n, но DLNA-приёмников нет"
+            }
         }
     }
+
+    private fun wifiNetwork() = runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }.getOrNull()
+
+    /** mDNS: находит телевизоры с Google Cast и AirPlay — их мы не поддерживаем, но можем честно сказать, что они есть. */
+    private fun discoverOthers() {
+        val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+        val listeners = listOf("_googlecast._tcp" to "Google Cast", "_airplay._tcp" to "AirPlay").map { (type, label) ->
+            val l = object : NsdManager.DiscoveryListener {
+                override fun onStartDiscoveryFailed(serviceType: String?, errorCode: Int) {}
+                override fun onStopDiscoveryFailed(serviceType: String?, errorCode: Int) {}
+                override fun onDiscoveryStarted(serviceType: String?) {}
+                override fun onDiscoveryStopped(serviceType: String?) {}
+                override fun onServiceLost(serviceInfo: NsdServiceInfo?) {}
+                override fun onServiceFound(serviceInfo: NsdServiceInfo?) {
+                    val n = "${serviceInfo?.serviceName ?: return} — $label"
+                    main.post { if (n !in others) others = others + n }
+                }
+            }
+            runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l) }
+            l
+        }
+        main.postDelayed({ listeners.forEach { runCatching { nsd.stopServiceDiscovery(it) } } }, 5000)
+    }
+
+    fun explain(msg: String) = main.post { Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
 
     /** Читает описание устройства и достаёт имя и адрес управления сервисом AVTransport. */
     private fun describe(location: String): CastDevice? {
