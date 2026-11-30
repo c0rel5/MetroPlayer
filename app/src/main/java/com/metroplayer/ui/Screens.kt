@@ -954,7 +954,7 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             color = c.accent
         )
         if (nameDialog) {
-            NameDialog(store.userName, onSave = { store.setUserName(it.trim()); nameDialog = false }, onDismiss = { nameDialog = false })
+            NameDialog(store.userName, onSave = { store.chooseUserName(it.trim()); nameDialog = false }, onDismiss = { nameDialog = false })
         }
         Spacer(Modifier.height(8.dp))
         SettingToggle(

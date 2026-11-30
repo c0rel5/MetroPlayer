@@ -167,7 +167,7 @@ private fun NamePage(app: MetroApp) {
         value = name,
         onValueChange = {
             name = it.take(24)
-            store.setUserName(name)
+            store.chooseUserName(name)
         },
         singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(

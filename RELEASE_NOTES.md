@@ -1,3 +1,10 @@
+## Metro Player 2.14.3
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.14.3 · Fixed
+- **Build error in the name feature:** the name setter clashed with an auto-generated one; renamed it.
+
 ## Metro Player 2.14.2
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

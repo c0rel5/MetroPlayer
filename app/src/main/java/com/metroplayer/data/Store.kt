@@ -172,7 +172,7 @@ class Store(context: Context) {
     var greetingOn by mutableStateOf(prefs.getBoolean("greetingOn", true))
         private set
 
-    fun setUserName(v: String) {
+    fun chooseUserName(v: String) {
         userName = v.take(24)
         prefs.edit().putString("userName", userName).apply()
     }
