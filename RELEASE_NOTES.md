@@ -1,3 +1,11 @@
+## Metro Player 2.12
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.12 · New
+- **Play on a TV or speaker nearby.** On the *now playing* screen open **···** → **play on TV…**. The player searches your Wi-Fi for DLNA/UPnP devices (most smart TVs, many speakers and receivers), and you pick one from the list. The music then plays on the TV; the phone keeps the queue, lyrics, notification and sleep timer, and pause, seeking and track changes are repeated on the TV. Pick **this phone** to take the sound back.
+- The phone and the TV must be on the same Wi-Fi network, and the TV must have DLNA/UPnP (Media Renderer) turned on. Google Cast (Chromecast) and AirPlay are not supported in this version.
+
 ## Metro Player 2.11.4
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

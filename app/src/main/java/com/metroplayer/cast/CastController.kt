@@ -1,0 +1,408 @@
+package com.metroplayer.cast
+
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.metroplayer.data.Track
+import com.metroplayer.player.PlayerController
+import com.metroplayer.player.PlayerState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.FileInputStream
+import java.io.InputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URL
+import java.security.SecureRandom
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+/** Устройство в сети, умеющее проигрывать звук по DLNA/UPnP (телевизор, колонка, ресивер). */
+data class CastDevice(
+    val name: String,
+    val location: String,
+    val controlUrl: String,
+    val serviceType: String
+)
+
+/**
+ * Воспроизведение на устройствах рядом по DLNA/UPnP.
+ *
+ * Как это работает: телефон находит устройства в Wi-Fi (SSDP), поднимает у себя маленький HTTP-сервер с музыкой,
+ * а телевизору командой SetAVTransportURI говорит, откуда её забрать. Локальный плеер при этом продолжает
+ * «играть» с нулевой громкостью — так очередь, тексты, уведомление и таймер сна работают как обычно, а
+ * play/pause/перемотка/смена трека повторяются на телевизоре.
+ */
+class CastController(private val context: Context, private val player: PlayerController) {
+
+    var devices by mutableStateOf<List<CastDevice>>(emptyList())
+        private set
+    var scanning by mutableStateOf(false)
+        private set
+    var active by mutableStateOf<CastDevice?>(null)
+        private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+    private var scanJob: Job? = null
+
+    private val token = ByteArray(6).also { SecureRandom().nextBytes(it) }
+        .joinToString("") { "%02x".format(it) }
+
+    // ---------------------------------------------------------------- поиск
+
+    fun startScan() {
+        if (scanning) return
+        scanJob = scope.launch {
+            withContext(Dispatchers.Main) {
+                scanning = true
+                devices = listOfNotNull(active)
+            }
+            try {
+                discover()
+            } catch (e: Exception) {
+                // нет сети или Wi-Fi выключен — просто останемся с пустым списком
+            } finally {
+                withContext(Dispatchers.Main) { scanning = false }
+            }
+        }
+    }
+
+    private suspend fun discover() {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val mlock = wifi.createMulticastLock("metro-cast").apply { setReferenceCounted(false); acquire() }
+        val seenLocations = HashSet<String>()
+        try {
+            DatagramSocket().use { sock ->
+                sock.soTimeout = 700
+                val group = InetAddress.getByName("239.255.255.250")
+                val targets = listOf(
+                    "urn:schemas-upnp-org:service:AVTransport:1",
+                    "urn:schemas-upnp-org:device:MediaRenderer:1"
+                )
+                fun sendAll() = targets.forEach { st ->
+                    val msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
+                        "MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $st\r\n\r\n").toByteArray()
+                    runCatching { sock.send(DatagramPacket(msg, msg.size, group, 1900)) }
+                }
+                sendAll()
+                val end = SystemClock.elapsedRealtime() + 4500
+                var resent = false
+                val buf = ByteArray(2048)
+                while (SystemClock.elapsedRealtime() < end) {
+                    if (!resent && SystemClock.elapsedRealtime() > end - 3000) { sendAll(); resent = true }
+                    val p = DatagramPacket(buf, buf.size)
+                    try {
+                        sock.receive(p)
+                    } catch (e: java.net.SocketTimeoutException) {
+                        continue
+                    }
+                    val text = String(p.data, 0, p.length)
+                    val loc = text.lineSequence()
+                        .firstOrNull { it.startsWith("location:", ignoreCase = true) }
+                        ?.substringAfter(':')?.trim() ?: continue
+                    if (!seenLocations.add(loc)) continue
+                    val dev = runCatching { describe(loc) }.getOrNull() ?: continue
+                    withContext(Dispatchers.Main) {
+                        if (devices.none { it.location == dev.location || (it.name == dev.name && it.controlUrl == dev.controlUrl) }) {
+                            devices = devices + dev
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (mlock.isHeld) mlock.release()
+        }
+    }
+
+    /** Читает описание устройства и достаёт имя и адрес управления сервисом AVTransport. */
+    private fun describe(location: String): CastDevice? {
+        val xml = httpGet(location) ?: return null
+        val avt = Regex("<service>(.*?)</service>", RegexOption.DOT_MATCHES_ALL).findAll(xml)
+            .map { it.groupValues[1] }
+            .firstOrNull { it.contains("AVTransport", ignoreCase = true) } ?: return null
+        val type = tag(avt, "serviceType") ?: return null
+        val control = tag(avt, "controlURL") ?: return null
+        val name = tag(xml, "friendlyName")?.let(::unescape) ?: "устройство"
+        val base = tag(xml, "URLBase")?.let { runCatching { URL(it) }.getOrNull() } ?: URL(location)
+        return CastDevice(name, location, URL(base, control).toString(), type)
+    }
+
+    private fun tag(xml: String, name: String): String? =
+        Regex("<$name>(.*?)</$name>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+            .find(xml)?.groupValues?.get(1)?.trim()
+
+    // ---------------------------------------------------------------- подключение
+
+    fun connect(dev: CastDevice) {
+        if (active == dev) return
+        stopRemote(active)
+        active = dev
+        sentId = -1L
+        ensureServer()
+        player.setVolume(0f)
+    }
+
+    fun disconnect() {
+        val dev = active ?: return
+        active = null
+        sentId = -1L
+        player.setVolume(1f)
+        stopRemote(dev)
+    }
+
+    private fun stopRemote(dev: CastDevice?) {
+        dev ?: return
+        scope.launch { lock.withLock { runCatching { action(dev, "Stop", "<InstanceID>0</InstanceID>") } } }
+    }
+
+    // ---------------------------------------------------------------- синхронизация (вызывается каждые 500 мс)
+
+    private var sentId = -1L
+    private var sentPlaying = false
+    private var lastPos = 0L
+    private var lastTime = 0L
+
+    fun sync(st: PlayerState, posMs: Long) {
+        val dev = active ?: return
+        val t = st.current ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (t.id != sentId) {
+            sentId = t.id
+            sentPlaying = st.isPlaying
+            scope.launch { lock.withLock { load(dev, t, posMs, st.isPlaying) } }
+        } else {
+            if (st.isPlaying != sentPlaying) {
+                sentPlaying = st.isPlaying
+                val a = if (st.isPlaying) "Play" else "Pause"
+                scope.launch {
+                    lock.withLock {
+                        runCatching { action(dev, a, if (a == "Play") "<InstanceID>0</InstanceID><Speed>1</Speed>" else "<InstanceID>0</InstanceID>") }
+                    }
+                }
+            }
+            val expected = lastPos + if (st.isPlaying) ((now - lastTime) * st.speed).toLong() else 0L
+            if (abs(posMs - expected) > 2500L) scope.launch { lock.withLock { runCatching { seek(dev, posMs) } } }
+        }
+        lastPos = posMs
+        lastTime = now
+    }
+
+    private suspend fun load(dev: CastDevice, t: Track, posMs: Long, playing: Boolean) {
+        val ip = localIp()
+        val port = serverPort
+        if (ip == null || port == 0) return fail("нет подключения к Wi-Fi")
+        val base = "http://$ip:$port"
+        val url = "$base/t/$token/${t.id}"
+        val art = "$base/a/$token/${t.id}"
+        val mime = mimeOf(t)
+        val didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
+            "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
+            "<item id=\"0\" parentID=\"-1\" restricted=\"1\"><dc:title>${esc(t.title)}</dc:title>" +
+            "<upnp:artist>${esc(t.artist)}</upnp:artist><upnp:album>${esc(t.album)}</upnp:album>" +
+            "<upnp:albumArtURI>$art</upnp:albumArtURI><upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
+            "<res protocolInfo=\"http-get:*:$mime:*\">$url</res></item></DIDL-Lite>"
+        val ok = runCatching {
+            action(
+                dev, "SetAVTransportURI",
+                "<InstanceID>0</InstanceID><CurrentURI>${esc(url)}</CurrentURI><CurrentURIMetaData>${esc(didl)}</CurrentURIMetaData>"
+            )
+            if (playing) action(dev, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+            if (posMs > 1500L) {
+                kotlinx.coroutines.delay(600)
+                seek(dev, posMs)
+            }
+        }.isSuccess
+        if (!ok) fail("не удалось запустить на «${dev.name}»")
+    }
+
+    private fun fail(msg: String) {
+        main.post {
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            // при ошибке возвращаем звук на телефон
+            disconnect()
+        }
+    }
+
+    private fun seek(dev: CastDevice, posMs: Long) {
+        val s = posMs / 1000
+        val target = "%02d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+        action(dev, "Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
+    }
+
+    private fun mimeOf(t: Track): String = context.contentResolver.getType(t.uri)
+        ?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+
+    // ---------------------------------------------------------------- SOAP
+
+    private fun action(dev: CastDevice, name: String, args: String): String {
+        val body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
+            "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
+            "<u:$name xmlns:u=\"${dev.serviceType}\">$args</u:$name></s:Body></s:Envelope>"
+        val c = URL(dev.controlUrl).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 3000
+            c.readTimeout = 5000
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
+            c.setRequestProperty("SOAPACTION", "\"${dev.serviceType}#$name\"")
+            c.outputStream.use { it.write(body.toByteArray()) }
+            val code = c.responseCode
+            if (code !in 200..299) error("SOAP $name: HTTP $code")
+            return c.inputStream.bufferedReader().readText()
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun httpGet(url: String): String? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 2500
+            c.readTimeout = 2500
+            if (c.responseCode in 200..299) c.inputStream.bufferedReader().readText() else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
+
+    // ---------------------------------------------------------------- HTTP-сервер с музыкой
+
+    private var server: ServerSocket? = null
+    private var serverPort = 0
+    private val pool = Executors.newCachedThreadPool()
+
+    private fun ensureServer() {
+        if (server?.isClosed == false) return
+        val s = ServerSocket(0)
+        server = s
+        serverPort = s.localPort
+        Thread {
+            while (!s.isClosed) {
+                val sock = try { s.accept() } catch (e: Exception) { break }
+                pool.execute { runCatching { serve(sock) } }
+            }
+        }.apply { isDaemon = true; name = "metro-cast-http" }.start()
+    }
+
+    private fun localIp(): String? {
+        val all = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+            .filter { it.isUp && !it.isLoopback }
+        val cand = all.flatMap { ni -> ni.inetAddresses.toList().filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { ni.name to it } }
+        return (cand.firstOrNull { it.first.startsWith("wlan") || it.first.startsWith("ap") || it.first.startsWith("eth") }
+            ?: cand.firstOrNull())?.second?.hostAddress
+    }
+
+    private fun serve(sock: Socket) {
+        sock.use {
+        sock.soTimeout = 15000
+        val input = sock.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+        val out = sock.getOutputStream()
+        val reqLine = input.readLine() ?: return
+        val parts = reqLine.split(' ')
+        if (parts.size < 2) return
+        val method = parts[0]
+        var range: String? = null
+        while (true) {
+            val l = input.readLine() ?: break
+            if (l.isEmpty()) break
+            if (l.startsWith("range:", ignoreCase = true)) range = l.substringAfter(':').trim()
+        }
+        val seg = parts[1].substringBefore('?').split('/').filter { it.isNotEmpty() }
+        // /t/<токен>/<id> — звук, /a/<токен>/<id> — обложка. Чужие запросы без токена не обслуживаем.
+        if (seg.size != 3 || seg[1] != token || (seg[0] != "t" && seg[0] != "a")) return reply(out, 404, "Not Found")
+        val id = seg[2].toLongOrNull() ?: return reply(out, 404, "Not Found")
+        if (seg[0] == "a") return serveArt(out, method, id)
+
+        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+        val afd = try { context.contentResolver.openAssetFileDescriptor(uri, "r") } catch (e: Exception) { null }
+            ?: return reply(out, 404, "Not Found")
+        afd.use {
+            val total = afd.length.takeIf { it >= 0 } ?: return reply(out, 500, "Unknown length")
+            var start = 0L
+            var end = total - 1
+            var partial = false
+            range?.removePrefix("bytes=")?.let { r ->
+                val a = r.substringBefore('-').toLongOrNull()
+                val b = r.substringAfter('-', "").toLongOrNull()
+                if (a != null) { start = a; if (b != null) end = minOf(b, total - 1); partial = true }
+                else if (b != null) { start = maxOf(0, total - b); partial = true }
+                else Unit
+            }
+            if (start >= total) return reply(out, 416, "Range Not Satisfiable")
+            val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+            val len = end - start + 1
+            val h = StringBuilder()
+            h.append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
+            h.append("Content-Type: $mime\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\n")
+            if (partial) h.append("Content-Range: bytes $start-$end/$total\r\n")
+            h.append("transferMode.dlna.org: Streaming\r\n")
+            h.append("contentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n")
+            h.append("Connection: close\r\n\r\n")
+            out.write(h.toString().toByteArray(Charsets.ISO_8859_1))
+            if (method == "HEAD") { out.flush(); return }
+            val ch = FileInputStream(afd.fileDescriptor).channel
+            ch.position(afd.startOffset + start)
+            val ins: InputStream = java.nio.channels.Channels.newInputStream(ch)
+            val buf = ByteArray(32 * 1024)
+            var left = len
+            while (left > 0) {
+                val n = ins.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                if (n < 0) break
+                out.write(buf, 0, n)
+                left -= n
+            }
+            out.flush()
+        }
+        }
+    }
+
+    private fun serveArt(out: java.io.OutputStream, method: String, id: Long) {
+        val art = Uri.parse("content://media/external/audio/albumart")
+        // albumId берём из MediaStore по id трека
+        val albumId = context.contentResolver.query(
+            ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
+            arrayOf(MediaStore.Audio.Media.ALBUM_ID), null, null, null
+        )?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return reply(out, 404, "Not Found")
+        val bytes = try {
+            context.contentResolver.openInputStream(ContentUris.withAppendedId(art, albumId))?.use { it.readBytes() }
+        } catch (e: Exception) { null } ?: return reply(out, 404, "Not Found")
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
+            .toByteArray(Charsets.ISO_8859_1))
+        if (method != "HEAD") out.write(bytes)
+        out.flush()
+    }
+
+    private fun reply(out: java.io.OutputStream, code: Int, text: String) {
+        out.write("HTTP/1.1 $code $text\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+        out.flush()
+    }
+}

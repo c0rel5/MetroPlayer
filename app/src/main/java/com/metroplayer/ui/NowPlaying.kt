@@ -72,6 +72,7 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
     var menu by remember { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var qMenu by remember { mutableStateOf(false) }
+    var castMenu by remember { mutableStateOf(false) }
     var qIndex by remember { mutableStateOf(-1) }
 
     LaunchedEffect(st.isPlaying, st.current?.id) {
@@ -110,7 +111,28 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
                 if (app.player.sleepMinutes == 0) "таймер сна: выкл" else "таймер сна: ${app.player.sleepMinutes} мин"
             ) { app.player.cycleSleep() }
         )
+        add(
+            MenuEntry(app.cast.active?.let { "играет на: ${it.name}" } ?: "воспроизвести на ТВ…") {
+                castMenu = true
+                app.cast.startScan()
+            }
+        )
         add(MenuEntry("настройки") { push(Screen.Settings) })
+    }
+
+    // устройства рядом: список пополняется по мере того, как они находятся
+    val castItems = buildList {
+        val active = app.cast.active
+        add(MenuEntry(if (active == null) "этот телефон  ●" else "этот телефон") { app.cast.disconnect() })
+        app.cast.devices.forEach { d ->
+            add(MenuEntry(if (d == active) "${d.name}  ●" else d.name) { app.cast.connect(d) })
+        }
+        add(
+            MenuEntry(if (app.cast.scanning) "поиск устройств…" else "искать снова") {
+                castMenu = true
+                app.cast.startScan()
+            }
+        )
     }
 
     // меню трека в очереди (долгое нажатие или «···» в строке)
@@ -134,7 +156,7 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
     Box(Modifier.fillMaxSize()) {
         MetroPivot(
             state = pager,
-            caption = "МУЗЫКА",
+            caption = app.cast.active?.let { "МУЗЫКА · ${it.name.uppercase()}" } ?: "МУЗЫКА",
             titles = listOf("сейчас играет", "очередь", "история", "текст"),
             modifier = Modifier.fillMaxSize()
         ) { page ->
@@ -168,6 +190,7 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
             MetroBottomBar(onMore = { menu = true }) { PlayerButtons(app) }
         }
         MetroMenu(menu, items) { menu = false }
+        MetroMenu(castMenu, castItems, header = "воспроизвести на") { castMenu = false }
         MetroMenu(qMenu, queueItems, header = qTrack?.title) { qMenu = false }
     }
 }

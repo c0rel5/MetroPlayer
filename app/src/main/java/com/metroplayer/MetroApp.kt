@@ -2,6 +2,7 @@ package com.metroplayer
 
 import android.app.Application
 import androidx.compose.runtime.snapshotFlow
+import com.metroplayer.cast.CastController
 import com.metroplayer.data.DailyMix
 import com.metroplayer.data.LyricsStore
 import com.metroplayer.data.MusicRepository
@@ -22,6 +23,7 @@ class MetroApp : Application() {
     lateinit var player: PlayerController
     lateinit var lyrics: LyricsStore
     lateinit var playLog: PlayLog
+    lateinit var cast: CastController
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val misses = HashMap<Long, Long>()   // id трека -> когда не нашли (повтор не раньше чем через 30 минут)
@@ -34,8 +36,26 @@ class MetroApp : Application() {
         lyrics = LyricsStore(this)
         playLog = PlayLog(this)
         player = PlayerController(this, repo, store)
+        cast = CastController(this, player)
+        startCastSync()
         startAutoLyrics()
         startPlayTracker()
+    }
+
+    /** Повторяет на телевизоре то, что делает локальный плеер (трек, пауза, перемотка). */
+    private fun startCastSync() {
+        scope.launch {
+            while (true) {
+                delay(500)
+                if (cast.active != null) {
+                    try {
+                        cast.sync(player.state, player.positionMs())
+                    } catch (e: Exception) {
+                        // следующий тик попробует снова
+                    }
+                }
+            }
+        }
     }
 
     // ---------- Статистика прослушиваний ----------

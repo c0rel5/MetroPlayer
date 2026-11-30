@@ -192,6 +192,9 @@ class PlayerController(
         }
     }
 
+    /** Громкость самого плеера (0..1). При трансляции на ТВ телефон играет с нулевой громкостью. */
+    fun setVolume(v: Float) = withController { it.volume = v }
+
     fun next() = withController { it.seekToNext() }
 
     fun previous() = withController { it.seekToPrevious() }
