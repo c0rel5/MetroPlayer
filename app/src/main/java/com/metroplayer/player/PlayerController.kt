@@ -1,5 +1,7 @@
 package com.metroplayer.player
 
+import com.metroplayer.tr
+
 import android.content.ComponentName
 import android.content.Context
 import android.os.Handler
@@ -123,7 +125,7 @@ class PlayerController(
         val id = item.mediaId.toLongOrNull() ?: -1L
         return repo.find(id) ?: Track(
             id = id,
-            title = item.mediaMetadata.title?.toString() ?: "без названия",
+            title = item.mediaMetadata.title?.toString() ?: tr("без названия"),
             artist = item.mediaMetadata.artist?.toString() ?: "",
             album = item.mediaMetadata.albumTitle?.toString() ?: "",
             albumId = 0L,

@@ -45,5 +45,5 @@ object SkinIcons {
     }
 
     private fun name(context: Context, alias: String) =
-        ComponentName(context.packageName, "com.metroplayer.$alias")
+        ComponentName(context.packageName, "com.metroplayer.${alias}")
 }

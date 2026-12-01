@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -172,8 +174,8 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)
     ) {
-        MText("МУЗЫКА", 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
-        MText("о приложении", 46, Modifier.padding(top = 4.dp, bottom = 20.dp), lh = 1.1f, maxLines = 1)
+        MText(tr("МУЗЫКА"), 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
+        MText(tr("о приложении"), 46, Modifier.padding(top = 4.dp, bottom = 20.dp), lh = 1.1f, maxLines = 1)
 
         // ── живые плитки ──
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -184,26 +186,26 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
                     wide, tile, accent, 4500, 0,
                     listOf(
                         { Big("Metro"); Label("Metro Player") },
-                        { Big("v$version"); Label("версия приложения") },
-                        { Big("corei5"); Label("автор") }
+                        { Big("v${version}"); Label(tr("версия приложения")) },
+                        { Big("corei5"); Label(tr("автор")) }
                     )
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FlipTile(
                         tile, tile, accentDark, 5000, 1200,
                         listOf(
-                            { Big("${repo.tracks.size}"); Label("треков в библиотеке") },
-                            { Big("${repo.artists.size}"); Label("исполнителей") },
-                            { Big("${repo.albums.size}"); Label("альбомов") }
+                            { Big("${repo.tracks.size}"); Label(tr("треков в библиотеке")) },
+                            { Big("${repo.artists.size}"); Label(tr("исполнителей")) },
+                            { Big("${repo.albums.size}"); Label(tr("альбомов")) }
                         )
                     )
                     FlipTile(
                         tile, tile, accentDeep, 5500, 2400,
                         if (formats.isEmpty()) {
-                            listOf<@Composable BoxScope.() -> Unit>({ Big("—"); Label("форматов нет") })
+                            listOf<@Composable BoxScope.() -> Unit>({ Big("—"); Label(tr("форматов нет")) })
                         } else {
                             formats.take(4).map { (f, n) ->
-                                val face: @Composable BoxScope.() -> Unit = { Big(".$f"); Label("$n шт.") }
+                                val face: @Composable BoxScope.() -> Unit = { Big(".${f}"); Label(tr("%s шт.", n)) }
                                 face
                             }
                         }
@@ -213,7 +215,7 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
         }
 
         // ── акцент ──
-        MText("цвет акцента", 14, Modifier.padding(top = 28.dp), color = c.subtle)
+        MText(tr("цвет акцента"), 14, Modifier.padding(top = 28.dp), color = c.subtle)
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AccentPalette.chunked(5).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -233,7 +235,7 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
         MText(
-            "по умолчанию для темы", 18,
+            tr("по умолчанию для темы"), 18,
             Modifier
                 .padding(top = 16.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { store.setAccent(0) },
@@ -251,34 +253,37 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
         )
 
         // ── кредиты ──
-        MText("КРЕДИТЫ", 12, Modifier.padding(top = 28.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
+        MText(tr("КРЕДИТЫ"), 12, Modifier.padding(top = 28.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
 
-        MText("разработчики", 34, Modifier.padding(top = 4.dp), color = c.accent)
-        CreditPerson("corei5", "идея, дизайн и разработка")
+        MText(tr("разработчики"), 34, Modifier.padding(top = 4.dp), color = c.accent)
+        CreditPerson("corei5", tr("идея, дизайн и разработка"))
 
-        MText("тестер", 34, Modifier.padding(top = 28.dp), color = c.accent)
-        CreditPerson("meoww", "тестирование · aka vanilla")
+        MText(tr("перевод"), 34, Modifier.padding(top = 28.dp), color = c.accent)
+        CreditPerson("corei5", tr("английский язык"))
 
-        MText("разработка", 34, Modifier.padding(top = 28.dp), color = c.accent)
-        CreditRow("язык", "Kotlin 2.0")
-        CreditRow("интерфейс", "Jetpack Compose")
-        CreditRow("стиль", "Metro / Windows Phone")
-        CreditRow("плеер", "AndroidX Media3 (ExoPlayer)")
-        CreditRow("картинки и gif", "Coil")
-        CreditRow("тексты песен", "lrclib.net")
-        CreditRow("шрифт", "Segoe UI")
-        CreditRow("платформа", "Android 8.0+ (API 26)")
-        CreditRow("сборка", "Gradle · GitHub Actions")
+        MText(tr("тестер"), 34, Modifier.padding(top = 28.dp), color = c.accent)
+        CreditPerson("meoww", tr("тестирование · aka vanilla"))
 
-        MText("Metro Player v$version", 14, Modifier.padding(top = 28.dp), color = c.subtle)
-        MText("сделано с любовью к музыке", 14, Modifier.padding(top = 2.dp), color = c.inactive)
+        MText(tr("разработка"), 34, Modifier.padding(top = 28.dp), color = c.accent)
+        CreditRow(tr("язык"), "Kotlin 2.0")
+        CreditRow(tr("интерфейс"), "Jetpack Compose")
+        CreditRow(tr("стиль"), "Metro / Windows Phone")
+        CreditRow(tr("плеер"), "AndroidX Media3 (ExoPlayer)")
+        CreditRow(tr("картинки и gif"), "Coil")
+        CreditRow(tr("тексты песен"), "lrclib.net")
+        CreditRow(tr("шрифт"), "Segoe UI")
+        CreditRow(tr("платформа"), "Android 8.0+ (API 26)")
+        CreditRow(tr("сборка"), "Gradle · GitHub Actions")
+
+        MText("Metro Player v${version}", 14, Modifier.padding(top = 28.dp), color = c.subtle)
+        MText(tr("сделано с любовью к музыке"), 14, Modifier.padding(top = 2.dp), color = c.inactive)
 
         // ── Discord-сервер проекта (самый низ экрана): живая плитка с иконкой ──
         val openDiscord = {
             try {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: Exception) {
-                Toast.makeText(ctx, "не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, tr("не удалось открыть ссылку"), Toast.LENGTH_SHORT).show()
             }
         }
         // Квадратная плитка того же размера, что и маленькие плитки вверху экрана
@@ -290,7 +295,7 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
                     {
                         // 1: крупный значок и подпись, как на плитках Metro
                         DiscordGlyph(Modifier.align(Alignment.TopStart), size = 76.dp)
-                        Label("Discord · сервер проекта")
+                        Label(tr("Discord · сервер проекта"))
                     },
                     {
                         // 2: большой полупрозрачный значок за текстом
@@ -299,12 +304,12 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
                             size = 130.dp, tint = Color.White.copy(alpha = 0.18f)
                         )
                         MText("Discord", 32, Modifier.align(Alignment.TopStart), color = Color.White, lh = 1f, maxLines = 1)
-                        Label("общаемся и ищем баги")
+                        Label(tr("общаемся и ищем баги"))
                     },
                     {
                         // 3: призыв нажать
-                        MText("зайти →", 36, Modifier.align(Alignment.TopStart), color = Color.White, lh = 1f, maxLines = 1)
-                        Label("нажмите, чтобы открыть сервер")
+                        MText(tr("зайти →"), 36, Modifier.align(Alignment.TopStart), color = Color.White, lh = 1f, maxLines = 1)
+                        Label(tr("нажмите, чтобы открыть сервер"))
                     }
                 ),
                 onClick = openDiscord

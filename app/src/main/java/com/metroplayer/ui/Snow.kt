@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -84,7 +86,7 @@ fun rememberSnowToggle(store: Store): () -> Unit {
         {
             store.chooseSnow(!store.snow)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            Toast.makeText(ctx, if (store.snow) "❄ снег пошёл" else "снег растаял", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, if (store.snow) tr("❄ снег пошёл") else tr("снег растаял"), Toast.LENGTH_SHORT).show()
         }
     }
 }

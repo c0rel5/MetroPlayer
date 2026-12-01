@@ -1,5 +1,7 @@
 package com.metroplayer.cast
 
+import com.metroplayer.tr
+
 import android.content.ContentUris
 import android.content.Context
 import android.net.ConnectivityManager
@@ -135,7 +137,7 @@ class CastController(private val context: Context, private val player: PlayerCon
                 )
                 fun sendAll() = targets.forEach { st ->
                     val msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
-                        "MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $st\r\n\r\n").toByteArray()
+                        "MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ${st}\r\n\r\n").toByteArray()
                     runCatching { sock.send(DatagramPacket(msg, msg.size, group, 1900)) }
                 }
                 sendAll()
@@ -168,7 +170,7 @@ class CastController(private val context: Context, private val player: PlayerCon
             if (mlock.isHeld) mlock.release()
             val n = heard
             withContext(Dispatchers.Main) {
-                if (devices.isEmpty()) note = if (n == 0) "из сети нет ответов" else "ответов: $n, но DLNA-приёмников нет"
+                if (devices.isEmpty()) note = if (n == 0) tr("из сети нет ответов") else tr("ответов: %s, но DLNA-приёмников нет", n)
             }
         }
     }
@@ -199,7 +201,7 @@ class CastController(private val context: Context, private val player: PlayerCon
                             if (r != null && host != null) {
                                 val fn = r.attributes?.get("fn")?.let { String(it, Charsets.UTF_8) }
                                 val name = fn?.takeIf { it.isNotBlank() } ?: r.serviceName
-                                val dev = CastDevice(name, "cast://$host:${r.port}", "", "", host, r.port)
+                                val dev = CastDevice(name, "cast://${host}:${r.port}", "", "", host, r.port)
                                 if (devices.none { it.location == dev.location }) devices = devices + dev
                             }
                             resolveNext()
@@ -244,13 +246,13 @@ class CastController(private val context: Context, private val player: PlayerCon
             .firstOrNull { it.contains("AVTransport", ignoreCase = true) } ?: return null
         val type = tag(avt, "serviceType") ?: return null
         val control = tag(avt, "controlURL") ?: return null
-        val name = tag(xml, "friendlyName")?.let(::unescape) ?: "устройство"
+        val name = tag(xml, "friendlyName")?.let(::unescape) ?: tr("устройство")
         val base = tag(xml, "URLBase")?.let { runCatching { URL(it) }.getOrNull() } ?: URL(location)
         return CastDevice(name, location, URL(base, control).toString(), type)
     }
 
     private fun tag(xml: String, name: String): String? =
-        Regex("<$name>(.*?)</$name>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        Regex("<${name}>(.*?)</${name}>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
             .find(xml)?.groupValues?.get(1)?.trim()
 
     // ---------------------------------------------------------------- подключение
@@ -260,7 +262,7 @@ class CastController(private val context: Context, private val player: PlayerCon
         stopRemote(active)
         active = dev
         sentId = -1L
-        status = "подключаюсь…"
+        status = tr("подключаюсь…")
         ensureServer()
         player.setVolume(0f)
     }
@@ -330,10 +332,10 @@ class CastController(private val context: Context, private val player: PlayerCon
     private suspend fun load(dev: CastDevice, t: Track, posMs: Long, playing: Boolean) {
         val ip = localIp()
         val port = serverPort
-        if (ip == null || port == 0) return fail("нет подключения к Wi-Fi")
-        val base = "http://$ip:$port"
-        val url = "$base/t/$token/${t.id}"
-        val art = "$base/a/$token/${t.id}"
+        if (ip == null || port == 0) return fail(tr("нет подключения к Wi-Fi"))
+        val base = "http://${ip}:${port}"
+        val url = "${base}/t/${token}/${t.id}"
+        val art = "${base}/a/${token}/${t.id}"
         val mime = mimeOf(t)
         if (dev.isCast) {
             val err = runCatching {
@@ -342,23 +344,23 @@ class CastController(private val context: Context, private val player: PlayerCon
                     c = CastV2(
                         dev.host, dev.port,
                         onEvent = { ev -> main.post { status = ev } },
-                        onError = { msg -> fail("«${dev.name}»: $msg") },
-                        onClosed = { main.post { if (active == dev) { explain("«${dev.name}» отключилось"); disconnect() } } }
+                        onError = { msg -> fail("«${dev.name}»: ${msg}") },
+                        onClosed = { main.post { if (active == dev) { explain(tr("«%s» отключилось", dev.name)); disconnect() } } }
                     )
                     c.open()
                     cv2 = c
                 }
                 c.load(url, mime, t.title, t.artist, t.album, art, posMs, playing)
             }.exceptionOrNull()
-            if (err != null) fail("не удалось запустить на «${dev.name}»: ${err.message ?: "ошибка"}")
+            if (err != null) fail(tr("не удалось запустить на «%s»: %s", dev.name, err.message ?: tr("ошибка")))
             return
         }
         val didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
             "<item id=\"0\" parentID=\"-1\" restricted=\"1\"><dc:title>${esc(t.title)}</dc:title>" +
             "<upnp:artist>${esc(t.artist)}</upnp:artist><upnp:album>${esc(t.album)}</upnp:album>" +
-            "<upnp:albumArtURI>$art</upnp:albumArtURI><upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
-            "<res protocolInfo=\"http-get:*:$mime:*\">$url</res></item></DIDL-Lite>"
+            "<upnp:albumArtURI>${art}</upnp:albumArtURI><upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
+            "<res protocolInfo=\"http-get:*:${mime}:*\">${url}</res></item></DIDL-Lite>"
         val ok = runCatching {
             action(
                 dev, "SetAVTransportURI",
@@ -370,7 +372,7 @@ class CastController(private val context: Context, private val player: PlayerCon
                 seek(dev, posMs)
             }
         }.isSuccess
-        if (!ok) fail("не удалось запустить на «${dev.name}»")
+        if (!ok) fail(tr("не удалось запустить на «%s»", dev.name))
     }
 
     private fun fail(msg: String) {
@@ -385,7 +387,7 @@ class CastController(private val context: Context, private val player: PlayerCon
         if (dev.isCast) { cv2?.seek(posMs); return }
         val s = posMs / 1000
         val target = "%02d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
-        action(dev, "Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
+        action(dev, "Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>${target}</Target>")
     }
 
     private fun mimeOf(t: Track): String = normMime(context.contentResolver.getType(t.uri))
@@ -408,7 +410,7 @@ class CastController(private val context: Context, private val player: PlayerCon
     private fun action(dev: CastDevice, name: String, args: String): String {
         val body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
-            "<u:$name xmlns:u=\"${dev.serviceType}\">$args</u:$name></s:Body></s:Envelope>"
+            "<u:${name} xmlns:u=\"${dev.serviceType}\">${args}</u:${name}></s:Body></s:Envelope>"
         val c = URL(dev.controlUrl).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 3000
@@ -416,10 +418,10 @@ class CastController(private val context: Context, private val player: PlayerCon
             c.requestMethod = "POST"
             c.doOutput = true
             c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
-            c.setRequestProperty("SOAPACTION", "\"${dev.serviceType}#$name\"")
+            c.setRequestProperty("SOAPACTION", "\"${dev.serviceType}#${name}\"")
             c.outputStream.use { it.write(body.toByteArray()) }
             val code = c.responseCode
-            if (code !in 200..299) error("SOAP $name: HTTP $code")
+            if (code !in 200..299) error("SOAP ${name}: HTTP ${code}")
             return c.inputStream.bufferedReader().readText()
         } finally {
             c.disconnect()
@@ -514,11 +516,11 @@ class CastController(private val context: Context, private val player: PlayerCon
             if (start >= total) return reply(out, 416, "Range Not Satisfiable")
             val mime = normMime(context.contentResolver.getType(uri))
             val len = end - start + 1
-            if (method != "HEAD" && start == 0L) main.post { status = "устройство скачивает трек" }
+            if (method != "HEAD" && start == 0L) main.post { status = tr("устройство скачивает трек") }
             val h = StringBuilder()
             h.append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
-            h.append("Content-Type: $mime\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n")
-            if (partial) h.append("Content-Range: bytes $start-$end/$total\r\n")
+            h.append("Content-Type: ${mime}\r\nContent-Length: ${len}\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n")
+            if (partial) h.append("Content-Range: bytes ${start}-${end}/${total}\r\n")
             h.append("transferMode.dlna.org: Streaming\r\n")
             h.append("contentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n")
             h.append("Connection: close\r\n\r\n")
@@ -557,7 +559,7 @@ class CastController(private val context: Context, private val player: PlayerCon
     }
 
     private fun reply(out: java.io.OutputStream, code: Int, text: String) {
-        out.write("HTTP/1.1 $code $text\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+        out.write("HTTP/1.1 ${code} ${text}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
         out.flush()
     }
 }

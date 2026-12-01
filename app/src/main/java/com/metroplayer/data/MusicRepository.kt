@@ -1,5 +1,7 @@
 package com.metroplayer.data
 
+import com.metroplayer.tr
+
 import android.content.Context
 import android.provider.MediaStore
 import androidx.compose.runtime.getValue
@@ -67,14 +69,14 @@ class MusicRepository(private val context: Context) {
                 while (c.moveToNext()) {
                     val artist = c.getString(iArtist)
                         ?.takeIf { it.isNotBlank() && it != "<unknown>" }
-                        ?: "неизвестный исполнитель"
+                        ?: tr("неизвестный исполнитель")
                     val album = c.getString(iAlbum)
                         ?.takeIf { it.isNotBlank() && it != "<unknown>" }
-                        ?: "неизвестный альбом"
+                        ?: tr("неизвестный альбом")
                     list.add(
                         Track(
                             id = c.getLong(iId),
-                            title = c.getString(iTitle) ?: "без названия",
+                            title = c.getString(iTitle) ?: tr("без названия"),
                             artist = artist,
                             album = album,
                             albumId = c.getLong(iAlbumId),

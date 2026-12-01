@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -88,13 +90,13 @@ fun SetupWizard(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) 
             Box(Modifier.weight(1f)) {
                 if (page > 0) {
                     MText(
-                        "назад", 18,
+                        tr("назад"), 18,
                         Modifier.metroPress(onClick = { page-- }).padding(vertical = 10.dp, horizontal = 4.dp),
                         color = c.subtle
                     )
                 } else {
                     MText(
-                        "пропустить", 18,
+                        tr("пропустить"), 18,
                         Modifier.metroPress(onClick = { store.finishSetup(false) }).padding(vertical = 10.dp, horizontal = 4.dp),
                         color = c.subtle
                     )
@@ -112,9 +114,9 @@ fun SetupWizard(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) 
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 MText(
                     when (page) {
-                        0 -> "начать"
-                        SETUP_PAGES - 1 -> "готово"
-                        else -> "далее"
+                        0 -> tr("начать")
+                        SETUP_PAGES - 1 -> tr("готово")
+                        else -> tr("далее")
                     },
                     20,
                     Modifier
@@ -145,11 +147,11 @@ private fun PageTitle(caption: String, title: String, hint: String? = null) {
 private fun WelcomePage() {
     val c = Metro.colors
     NoteGif(96.dp)
-    MText("добро пожаловать", 46, Modifier.padding(top = 16.dp), lh = 1.1f)
+    MText(tr("добро пожаловать"), 46, Modifier.padding(top = 16.dp), lh = 1.1f)
     MText("Metro Player", 22, Modifier.padding(top = 6.dp), FontWeight.SemiBold, c.accent)
     MText(
-        "Давайте быстро настроим плеер под вас. Это займёт меньше минуты, " +
-            "а всё выбранное можно будет изменить позже в настройках.",
+        tr("Давайте быстро настроим плеер под вас. Это займёт меньше минуты, ") +
+            tr("а всё выбранное можно будет изменить позже в настройках."),
         18, Modifier.padding(top = 16.dp), color = c.subtle
     )
 }
@@ -160,8 +162,8 @@ private fun NamePage(app: MetroApp) {
     val store = app.store
     var name by rememberSaveable { androidx.compose.runtime.mutableStateOf(store.userName) }
     PageTitle(
-        "ШАГ 1 ИЗ 5", "как вас зовут?",
-        "Плеер будет здороваться с вами на главном экране: «добрый вечер, имя». Можно оставить пустым."
+        tr("ШАГ 1 ИЗ 5"), tr("как вас зовут?"),
+        tr("Плеер будет здороваться с вами на главном экране: «добрый вечер, имя». Можно оставить пустым.")
     )
     androidx.compose.foundation.text.BasicTextField(
         value = name,
@@ -184,14 +186,14 @@ private fun NamePage(app: MetroApp) {
         modifier = Modifier.fillMaxWidth().skinBorder(2.dp, c.inactive).padding(14.dp),
         decorationBox = { inner ->
             Box {
-                if (name.isEmpty()) MText("ваше имя", 26, color = c.inactive)
+                if (name.isEmpty()) MText(tr("ваше имя"), 26, color = c.inactive)
                 inner()
             }
         }
     )
     Spacer(Modifier.height(20.dp))
     SettingToggle(
-        "показывать приветствие", "Его можно отключить в любой момент в настройках.",
+        tr("показывать приветствие"), tr("Его можно отключить в любой момент в настройках."),
         store.greetingOn
     ) { store.chooseGreetingOn(!store.greetingOn) }
 }
@@ -200,9 +202,9 @@ private fun NamePage(app: MetroApp) {
 private fun LookPage(app: MetroApp) {
     val c = Metro.colors
     val store = app.store
-    PageTitle("ШАГ 2 ИЗ 5", "внешний вид", "Стиль, тема и цвет акцента.")
+    PageTitle(tr("ШАГ 2 ИЗ 5"), tr("внешний вид"), tr("Стиль, тема и цвет акцента."))
     OptionGroup(
-        "стиль",
+        tr("стиль"),
         listOf("Metro" to 0, "Windows 7" to 1, "Aero" to 2, "Material You" to 3),
         store.skin,
         Modifier.padding(bottom = 20.dp)
@@ -211,13 +213,13 @@ private fun LookPage(app: MetroApp) {
         SkinIcons.apply(app, id)
     }
     OptionGroup(
-        "тема",
-        listOf("тёмная" to 1, "светлая" to 2, "как в системе" to 0),
+        tr("тема"),
+        listOf(tr("тёмная") to 1, tr("светлая") to 2, tr("как в системе") to 0),
         store.themeMode,
         Modifier.padding(bottom = 20.dp)
     ) { store.setThemeMode(it) }
 
-    MText("цвет акцента", 14, color = c.subtle)
+    MText(tr("цвет акцента"), 14, color = c.subtle)
     Column(Modifier.padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AccentPalette.chunked(6).forEach { rowColors ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -239,19 +241,19 @@ private fun LookPage(app: MetroApp) {
 @Composable
 private fun HomePage(app: MetroApp) {
     val store = app.store
-    PageTitle("ШАГ 3 ИЗ 5", "главный экран", "Какие плитки показывать. Скрытые останутся в меню «···».")
+    PageTitle(tr("ШАГ 3 ИЗ 5"), tr("главный экран"), tr("Какие плитки показывать. Скрытые останутся в меню «···»."))
     SettingToggle(
-        "значки на плитках", "Рисунок рядом с числом на плитках.",
+        tr("значки на плитках"), tr("Рисунок рядом с числом на плитках."),
         store.tileIcons
     ) { store.chooseTileIcons(!store.tileIcons) }
     Spacer(Modifier.height(8.dp))
     SettingToggle(
-        "плитка daily mix", "Ежедневная подборка из вашей истории.",
+        tr("плитка daily mix"), tr("Ежедневная подборка из вашей истории."),
         store.showMixTile
     ) { store.chooseShowMixTile(!store.showMixTile) }
     Spacer(Modifier.height(8.dp))
     SettingToggle(
-        "плитка статистики", "Время и количество прослушиваний.",
+        tr("плитка статистики"), tr("Время и количество прослушиваний."),
         store.showStatsTile
     ) { store.chooseShowStatsTile(!store.showStatsTile) }
 }
@@ -259,30 +261,30 @@ private fun HomePage(app: MetroApp) {
 @Composable
 private fun PlayerPage(app: MetroApp) {
     val store = app.store
-    PageTitle("ШАГ 4 ИЗ 5", "плеер", "Что включить при воспроизведении.")
+    PageTitle(tr("ШАГ 4 ИЗ 5"), tr("плеер"), tr("Что включить при воспроизведении."))
     SettingToggle(
-        "кнопки под обложкой", "Перемешать, повтор и избранное на экране «сейчас играет».",
+        tr("кнопки под обложкой"), tr("Перемешать, повтор и избранное на экране «сейчас играет»."),
         store.quickBar
     ) { store.chooseQuickBar(!store.quickBar) }
     Spacer(Modifier.height(8.dp))
     SettingToggle(
-        "искать тексты автоматически", "Нужен интернет. Тексты сохраняются на телефоне.",
+        tr("искать тексты автоматически"), tr("Нужен интернет. Тексты сохраняются на телефоне."),
         store.autoLyrics
     ) { store.chooseAutoLyrics(!store.autoLyrics) }
     Spacer(Modifier.height(8.dp))
     SettingToggle(
-        "эквалайзер", "Пять полос и готовые пресеты. Настроить можно в настройках.",
+        tr("эквалайзер"), tr("Пять полос и готовые пресеты. Настроить можно в настройках."),
         store.eqOn
     ) { store.chooseEqOn(!store.eqOn) }
     Spacer(Modifier.height(8.dp))
     SettingToggle(
-        "вести статистику прослушиваний", "Нужна для статистики и Daily Mix. Данные остаются на телефоне.",
+        tr("вести статистику прослушиваний"), tr("Нужна для статистики и Daily Mix. Данные остаются на телефоне."),
         store.statsOn
     ) { store.chooseStatsOn(!store.statsOn) }
     Spacer(Modifier.height(16.dp))
     OptionGroup(
-        "анимация текста",
-        listOf("новая — строки плывут, слова загораются" to 0, "старая — строки сменяются слайдом" to 1),
+        tr("анимация текста"),
+        listOf(tr("новая — строки плывут, слова загораются") to 0, tr("старая — строки сменяются слайдом") to 1),
         store.lyricsAnim,
         Modifier.padding(bottom = 12.dp)
     ) { store.chooseLyricsAnim(it) }
@@ -291,13 +293,13 @@ private fun PlayerPage(app: MetroApp) {
 @Composable
 private fun AccessPage(granted: Boolean, requestPermission: () -> Unit) {
     val c = Metro.colors
-    PageTitle("ШАГ 5 ИЗ 5", "доступ к музыке", "Чтобы плеер увидел ваши треки, ему нужно разрешение на чтение аудиофайлов.")
+    PageTitle(tr("ШАГ 5 ИЗ 5"), tr("доступ к музыке"), tr("Чтобы плеер увидел ваши треки, ему нужно разрешение на чтение аудиофайлов."))
     if (granted) {
-        MText("доступ разрешён", 22, Modifier.padding(top = 8.dp), FontWeight.SemiBold, c.accent)
-        MText("Всё готово. Нажмите «готово», и плеер найдёт вашу музыку.", 16, Modifier.padding(top = 8.dp), color = c.subtle)
+        MText(tr("доступ разрешён"), 22, Modifier.padding(top = 8.dp), FontWeight.SemiBold, c.accent)
+        MText(tr("Всё готово. Нажмите «готово», и плеер найдёт вашу музыку."), 16, Modifier.padding(top = 8.dp), color = c.subtle)
     } else {
         MText(
-            "разрешить доступ", 20,
+            tr("разрешить доступ"), 20,
             Modifier
                 .padding(top = 8.dp)
                 .metroPress(onClick = requestPermission)
@@ -305,8 +307,8 @@ private fun AccessPage(granted: Boolean, requestPermission: () -> Unit) {
                 .padding(horizontal = 28.dp, vertical = 12.dp)
         )
         MText(
-            "Если окно не появилось, разрешение можно включить в настройках приложения Android. " +
-                "Музыка останется только на вашем телефоне.",
+            tr("Если окно не появилось, разрешение можно включить в настройках приложения Android. ") +
+                tr("Музыка останется только на вашем телефоне."),
             14, Modifier.padding(top = 16.dp), color = c.subtle
         )
     }

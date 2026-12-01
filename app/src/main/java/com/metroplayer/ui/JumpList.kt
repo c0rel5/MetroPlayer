@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -116,7 +118,7 @@ fun <T> JumpLazyList(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MText("перейти к", 14, Modifier.padding(bottom = 6.dp), color = c.subtle)
+                MText(tr("перейти к"), 14, Modifier.padding(bottom = 6.dp), color = c.subtle)
                 firstPos.entries.toList().chunked(4).forEachIndexed { rowNo, chunk ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         chunk.forEachIndexed { colNo, (key, pos) ->

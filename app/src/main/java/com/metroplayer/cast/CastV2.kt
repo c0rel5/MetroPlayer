@@ -1,5 +1,7 @@
 package com.metroplayer.cast
 
+import com.metroplayer.tr
+
 import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
@@ -83,8 +85,8 @@ class CastV2(
     fun launch() {
         if (transportId != null) return
         send("receiver-0", NS_RECEIVER, JSONObject().put("type", "LAUNCH").put("appId", APP_DEFAULT_MEDIA).put("requestId", next()).toString())
-        waitFor(10_000) { transportId != null } || error("приёмник не запустился")
-        onEvent("приёмник запущен")
+        waitFor(10_000) { transportId != null } || error(tr("приёмник не запустился"))
+        onEvent(tr("приёмник запущен"))
         send(transportId!!, NS_CONNECTION, """{"type":"CONNECT"}""")
     }
 
@@ -105,11 +107,11 @@ class CastV2(
             .put("autoplay", autoplay)
             .put("currentTime", posMs / 1000.0)
         send(transportId!!, NS_MEDIA, msg.toString())
-        onEvent("трек отправлен, жду ответ")
+        onEvent(tr("трек отправлен, жду ответ"))
         waitFor(12_000) { mediaSessionId != null || loadError != null }
         loading = false
         loadError?.let { error(it) }
-        if (mediaSessionId == null) error("устройство не ответило на загрузку")
+        if (mediaSessionId == null) error(tr("устройство не ответило на загрузку"))
     }
 
     fun play() = control("PLAY")
@@ -181,10 +183,10 @@ class CastV2(
                     if (it.has("mediaSessionId")) mediaSessionId = it.getInt("mediaSessionId")
                     val ps = it.optString("playerState")
                     val idle = it.optString("idleReason")
-                    onEvent("статус: $ps${if (idle.isNotEmpty()) " ($idle)" else ""}")
-                    if (idle == "ERROR") reportError("устройство не смогло воспроизвести трек")
+                    onEvent(tr("статус: %s%s", ps, if (idle.isNotEmpty()) " (${idle})" else ""))
+                    if (idle == "ERROR") reportError(tr("устройство не смогло воспроизвести трек"))
                 }
-                "LOAD_FAILED", "INVALID_REQUEST", "LOAD_CANCELLED" -> reportError("устройство отклонило трек (${j.optString("type")}${j.optString("reason").let { r -> if (r.isEmpty()) "" else ", $r" }})")
+                "LOAD_FAILED", "INVALID_REQUEST", "LOAD_CANCELLED" -> reportError(tr("устройство отклонило трек (%s%s)", j.optString("type"), j.optString("reason").let { r -> if (r.isEmpty()) "" else ", ${r}" }))
             }
         }
     }
@@ -205,7 +207,7 @@ class CastV2(
         frame[2] = (body.size ushr 8).toByte(); frame[3] = body.size.toByte()
         System.arraycopy(body, 0, frame, 4, body.size)
         synchronized(writeLock) {
-            val o = out ?: error("нет соединения")
+            val o = out ?: error(tr("нет соединения"))
             o.write(frame)
             o.flush()
         }

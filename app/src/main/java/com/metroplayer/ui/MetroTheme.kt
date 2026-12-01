@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
@@ -53,7 +55,7 @@ class MetroColors(
 val BarColor = Color(0xFF1F1F1F)
 val BarSubtle = Color(0xFFBBBBBB)
 
-private val LocalMetro = staticCompositionLocalOf<MetroColors> { error("MetroTheme не задана") }
+private val LocalMetro = staticCompositionLocalOf<MetroColors> { error(tr("MetroTheme не задана")) }
 
 object Metro {
     val colors: MetroColors
@@ -264,6 +266,7 @@ fun fmt(ms: Long): String {
 }
 
 fun plural(n: Int, one: String, few: String, many: String): String {
+    if (!com.metroplayer.isRu()) return "${n} ${if (n == 1) one else few}"
     val m100 = n % 100
     val m10 = n % 10
     val w = if (m100 in 11..14) many else when (m10) {
@@ -271,5 +274,5 @@ fun plural(n: Int, one: String, few: String, many: String): String {
         in 2..4 -> few
         else -> many
     }
-    return "$n $w"
+    return "${n} ${w}"
 }

@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.graphics.Path
 import androidx.compose.runtime.DisposableEffect
@@ -194,7 +196,7 @@ private fun CountTile(
     icon: String, icons: Boolean, onClick: () -> Unit
 ) {
     Tile(color, size, size, label, onClick, enter) {
-        TileTop(icon, "$count", icons)
+        TileTop(icon, "${count}", icons)
     }
 }
 
@@ -235,7 +237,7 @@ private fun LiveTile(app: MetroApp, w: Dp, h: Dp, enter: Int, onClick: () -> Uni
                         44.dp, Color.White, Modifier.align(Alignment.TopStart)
                     )
                     MText(
-                        "сейчас играет · ${cur?.title ?: "тишина"}", 16,
+                        tr("сейчас играет · %s", cur?.title ?: tr("тишина")), 16,
                         Modifier.align(Alignment.BottomStart), FontWeight.SemiBold, Color.White, maxLines = 2
                     )
                 }
@@ -261,12 +263,12 @@ private fun LiveTile(app: MetroApp, w: Dp, h: Dp, enter: Int, onClick: () -> Uni
 private fun greetingFor(name: String): String {
     val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val hello = when (hour) {
-        in 5..11 -> "доброе утро"
-        in 12..16 -> "добрый день"
-        in 17..22 -> "добрый вечер"
-        else -> "доброй ночи"
+        in 5..11 -> tr("доброе утро")
+        in 12..16 -> tr("добрый день")
+        in 17..22 -> tr("добрый вечер")
+        else -> tr("доброй ночи")
     }
-    return "$hello, $name"
+    return "${hello}, ${name}"
 }
 
 @Composable
@@ -305,14 +307,14 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
     val shade2 = lerp(accent, Color.Black, 0.32f)
 
     val items = buildList<MenuEntry> {
-        add(MenuEntry("поиск") { push(Screen.Search) })
-        add(MenuEntry("перемешать всё") { radio() })
+        add(MenuEntry(tr("поиск")) { push(Screen.Search) })
+        add(MenuEntry(tr("перемешать всё")) { radio() })
         // скрытые плитки остаются доступны из меню
         if (!store.showMixTile) add(MenuEntry("daily mix") { push(Screen.DailyMix) })
-        if (!store.showStatsTile) add(MenuEntry("статистика") { push(Screen.Stats) })
-        add(MenuEntry("обновить библиотеку") { scope.launch { repo.load() } })
-        add(MenuEntry("настройки") { push(Screen.Settings) })
-        add(MenuEntry("о приложении") { push(Screen.About) })
+        if (!store.showStatsTile) add(MenuEntry(tr("статистика")) { push(Screen.Stats) })
+        add(MenuEntry(tr("обновить библиотеку")) { scope.launch { repo.load() } })
+        add(MenuEntry(tr("настройки")) { push(Screen.Settings) })
+        add(MenuEntry(tr("о приложении")) { push(Screen.About) })
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -325,9 +327,9 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
                     .verticalScroll(scroll)
                     .padding(horizontal = 24.dp)
             ) {
-                MText("МОЯ КОЛЛЕКЦИЯ", 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
+                MText(tr("МОЯ КОЛЛЕКЦИЯ"), 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
                 MText(
-                    "музыка", 54,
+                    tr("музыка"), 54,
                     Modifier
                         .padding(top = 4.dp, bottom = 12.dp)
                         .pointerInput(Unit) { detectTapGestures(onLongPress = { toggleSnow() }) },
@@ -343,23 +345,23 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
                     else MetroProgressDots(Modifier.padding(bottom = 12.dp))
                 } else if (repo.tracks.isEmpty()) {
                     MText(
-                        "На устройстве не найдено музыки. Добавьте файлы и выберите «обновить библиотеку» в меню «···».",
+                        tr("На устройстве не найдено музыки. Добавьте файлы и выберите «обновить библиотеку» в меню «···»."),
                         16, Modifier.padding(bottom = 12.dp), color = c.subtle
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveTile(app, wide, tile, 0) { push(Screen.NowPlaying) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CountTile(repo.artists.size, "исполнители", shade1, tile, 1, Ic.ARTIST, store.tileIcons) { push(Screen.Artists) }
-                        CountTile(repo.albums.size, "альбомы", shade2, tile, 2, Ic.ALBUM, store.tileIcons) { push(Screen.Albums) }
+                        CountTile(repo.artists.size, tr("исполнители"), shade1, tile, 1, Ic.ARTIST, store.tileIcons) { push(Screen.Artists) }
+                        CountTile(repo.albums.size, tr("альбомы"), shade2, tile, 2, Ic.ALBUM, store.tileIcons) { push(Screen.Albums) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CountTile(store.playlists.size, "плейлисты", shade2, tile, 3, Ic.PLAYLIST, store.tileIcons) { push(Screen.Playlists) }
-                        CountTile(store.favorites.size, "избранное", shade1, tile, 4, Ic.HEART, store.tileIcons) { push(Screen.Favorites) }
+                        CountTile(store.playlists.size, tr("плейлисты"), shade2, tile, 3, Ic.PLAYLIST, store.tileIcons) { push(Screen.Playlists) }
+                        CountTile(store.favorites.size, tr("избранное"), shade1, tile, 4, Ic.HEART, store.tileIcons) { push(Screen.Favorites) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CountTile(recentTracks(app).size, "недавние", shade1, tile, 5, Ic.RECENT, store.tileIcons) { push(Screen.Recent) }
-                        Tile(shade2, tile, tile, "радио", { radio() }, 6) {
+                        CountTile(recentTracks(app).size, tr("недавние"), shade1, tile, 5, Ic.RECENT, store.tileIcons) { push(Screen.Recent) }
+                        Tile(shade2, tile, tile, tr("радио"), { radio() }, 6) {
                             MetroIcon(Ic.RADIO, 44.dp, Color.White)
                         }
                     }
@@ -379,8 +381,8 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
                                 }
                             }
                             if (store.showStatsTile) {
-                                Tile(shade1, tile, tile, "статистика · 7 дн.", { push(Screen.Stats) }, 8) {
-                                    TileTop(Ic.STATS, "$weekPlays", store.tileIcons)
+                                Tile(shade1, tile, tile, tr("статистика · 7 дн."), { push(Screen.Stats) }, 8) {
+                                    TileTop(Ic.STATS, "${weekPlays}", store.tileIcons)
                                 }
                             }
                         }
@@ -391,9 +393,9 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
                             enter = expandVertically(tween(350)) + fadeIn(tween(350)),
                             exit = shrinkVertically(tween(250)) + fadeOut(tween(200))
                         ) {
-                            HintBubble("все треки тут") { store.dismissTracksHint() }
+                            HintBubble(tr("все треки тут")) { store.dismissTracksHint() }
                         }
-                        Tile(shade1, wide, tile, "все треки · ${repo.tracks.size}", {
+                        Tile(shade1, wide, tile, tr("все треки · %s", repo.tracks.size), {
                             store.dismissTracksHint()
                             push(Screen.AllTracks)
                         }, 9) {
@@ -443,18 +445,18 @@ private fun ListFrame(
 
 private fun fmtTotal(ms: Long): String {
     val min = ms / 60_000
-    return if (min >= 60) "${min / 60} ч ${min % 60} мин" else "$min мин"
+    return if (min >= 60) tr("%s ч %s мин", min / 60, min % 60) else tr("%s мин", min)
 }
 
 @Composable
 fun ArtistsScreen(app: MetroApp, push: (Screen) -> Unit) {
     val artists = app.repo.artists
-    ListFrame(app, "МУЗЫКА", "исполнители", push, listOf(MenuEntry("настройки") { push(Screen.Settings) })) {
+    ListFrame(app, tr("МУЗЫКА"), tr("исполнители"), push, listOf(MenuEntry(tr("настройки")) { push(Screen.Settings) })) {
         if (artists.isEmpty()) {
-            EmptyHint("музыка не найдена")
+            EmptyHint(tr("музыка не найдена"))
         } else {
             JumpLazyList(artists, { it.name }) { i, a ->
-                TrackRow(a.name, plural(a.count, "трек", "трека", "треков"), false, { push(Screen.ArtistTracks(a.name)) }, enterIndex = i)
+                TrackRow(a.name, plural(a.count, tr("трек"), tr("трека"), tr("треков")), false, { push(Screen.ArtistTracks(a.name)) }, enterIndex = i)
             }
         }
     }
@@ -463,14 +465,14 @@ fun ArtistsScreen(app: MetroApp, push: (Screen) -> Unit) {
 @Composable
 fun AlbumsScreen(app: MetroApp, push: (Screen) -> Unit) {
     val albums = app.repo.albums
-    ListFrame(app, "МУЗЫКА", "альбомы", push, listOf(MenuEntry("настройки") { push(Screen.Settings) })) {
+    ListFrame(app, tr("МУЗЫКА"), tr("альбомы"), push, listOf(MenuEntry(tr("настройки")) { push(Screen.Settings) })) {
         if (albums.isEmpty()) {
-            EmptyHint("музыка не найдена")
+            EmptyHint(tr("музыка не найдена"))
         } else {
             JumpLazyList(albums, { it.name }) { i, a ->
                 TrackRow(
                     a.name,
-                    "${a.artist} · ${plural(a.count, "трек", "трека", "треков")}",
+                    "${a.artist} · ${plural(a.count, tr("трек"), tr("трека"), tr("треков"))}",
                     false,
                     { push(Screen.AlbumTracks(a.id)) },
                     enterIndex = i
@@ -484,16 +486,16 @@ fun AlbumsScreen(app: MetroApp, push: (Screen) -> Unit) {
 fun PlaylistsScreen(app: MetroApp, push: (Screen) -> Unit, onNewPlaylist: () -> Unit) {
     val playlists = app.store.playlists
     ListFrame(
-        app, "МУЗЫКА", "плейлисты", push,
-        listOf(MenuEntry("новый плейлист") { onNewPlaylist() }, MenuEntry("настройки") { push(Screen.Settings) }),
-        leftExtra = { MetroCircleButton(42.dp, Ic.PLUS, 22.dp, Color.White, "новый плейлист") { onNewPlaylist() } }
+        app, tr("МУЗЫКА"), tr("плейлисты"), push,
+        listOf(MenuEntry(tr("новый плейлист")) { onNewPlaylist() }, MenuEntry(tr("настройки")) { push(Screen.Settings) }),
+        leftExtra = { MetroCircleButton(42.dp, Ic.PLUS, 22.dp, Color.White, tr("новый плейлист")) { onNewPlaylist() } }
     ) {
         if (playlists.isEmpty()) {
-            EmptyHint("нажмите «+», чтобы создать плейлист")
+            EmptyHint(tr("нажмите «+», чтобы создать плейлист"))
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 itemsIndexed(playlists) { i, p ->
-                    TrackRow(p.name, plural(p.trackIds.size, "трек", "трека", "треков"), false, { push(Screen.PlaylistTracks(p.id)) }, enterIndex = i)
+                    TrackRow(p.name, plural(p.trackIds.size, tr("трек"), tr("трека"), tr("треков")), false, { push(Screen.PlaylistTracks(p.id)) }, enterIndex = i)
                 }
             }
         }
@@ -510,7 +512,7 @@ private fun SearchBar(query: String, onChange: (String) -> Unit, onClose: () -> 
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f).skinBorder(2.dp, c.fg).padding(10.dp)) {
-            if (query.isEmpty()) MText("поиск", 20, color = c.inactive)
+            if (query.isEmpty()) MText(tr("поиск"), 20, color = c.inactive)
             BasicTextField(
                 value = query,
                 onValueChange = onChange,
@@ -558,8 +560,8 @@ private fun FormatChips(
                 maxLines = 1, softWrap = false
             )
         }
-        Chip("все · $total", active == null) { onPick(null) }
-        formats.forEach { (f, n) -> Chip(".$f · $n", active == f) { onPick(f) } }
+        Chip(tr("все · %s", total), active == null) { onPick(null) }
+        formats.forEach { (f, n) -> Chip(".${f} · ${n}", active == f) { onPick(f) } }
     }
 }
 
@@ -603,43 +605,43 @@ fun TrackListScreen(
     }
 
     val menuItems = buildList {
-        add(MenuEntry(if (searching) "закрыть поиск" else "поиск") {
+        add(MenuEntry(if (searching) tr("закрыть поиск") else tr("поиск")) {
             searching = !searching
             if (!searching) query = ""
         })
         if (tracks.isNotEmpty()) {
-            add(MenuEntry("играть всё") {
+            add(MenuEntry(tr("играть всё")) {
                 app.player.playTracks(tracks, 0)
                 push(Screen.NowPlaying)
             })
-            add(MenuEntry("перемешать") {
+            add(MenuEntry(tr("перемешать")) {
                 app.player.playTracks(tracks.shuffled(), 0)
                 push(Screen.NowPlaying)
             })
         }
         if (playlistId != null) {
-            add(MenuEntry("удалить плейлист") {
+            add(MenuEntry(tr("удалить плейлист")) {
                 store.deletePlaylist(playlistId)
                 pop()
             })
         }
         addAll(extraMenu)
-        add(MenuEntry("настройки") { push(Screen.Settings) })
+        add(MenuEntry(tr("настройки")) { push(Screen.Settings) })
     }
 
     val sel = selected
     val trackItems = buildList {
         if (sel != null) {
-            add(MenuEntry(if (store.isFavorite(sel.id)) "убрать из избранного" else "в избранное") {
+            add(MenuEntry(if (store.isFavorite(sel.id)) tr("убрать из избранного") else tr("в избранное")) {
                 store.toggleFavorite(sel.id)
             })
-            add(MenuEntry("играть следующим") { app.player.playNext(sel) })
-            add(MenuEntry("в конец очереди") { app.player.addToQueue(sel) })
-            add(MenuEntry("в плейлист…") { onAddToPlaylist(sel.id) })
-            add(MenuEntry("к исполнителю") { push(Screen.ArtistTracks(sel.artist)) })
-            add(MenuEntry("к альбому") { push(Screen.AlbumTracks(sel.albumId)) })
+            add(MenuEntry(tr("играть следующим")) { app.player.playNext(sel) })
+            add(MenuEntry(tr("в конец очереди")) { app.player.addToQueue(sel) })
+            add(MenuEntry(tr("в плейлист…")) { onAddToPlaylist(sel.id) })
+            add(MenuEntry(tr("к исполнителю")) { push(Screen.ArtistTracks(sel.artist)) })
+            add(MenuEntry(tr("к альбому")) { push(Screen.AlbumTracks(sel.albumId)) })
             if (playlistId != null) {
-                add(MenuEntry("убрать из плейлиста") { store.removeFromPlaylist(playlistId, sel.id) })
+                add(MenuEntry(tr("убрать из плейлиста")) { store.removeFromPlaylist(playlistId, sel.id) })
             }
         }
     }
@@ -647,7 +649,7 @@ fun TrackListScreen(
     val subtitle = if (allTracks.isEmpty()) {
         null
     } else {
-        "${plural(allTracks.size, "трек", "трека", "треков")} · ${fmtTotal(allTracks.sumOf { it.durationMs })}"
+        "${plural(allTracks.size, tr("трек"), tr("трека"), tr("треков"))} · ${fmtTotal(allTracks.sumOf { it.durationMs })}"
     }
 
     val rowFor: @Composable (Int, Track) -> Unit = { i, t ->
@@ -684,11 +686,11 @@ fun TrackListScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    MetroTextButton("играть", Ic.PLAY, Modifier.weight(1f)) {
+                    MetroTextButton(tr("играть"), Ic.PLAY, Modifier.weight(1f)) {
                         app.player.playTracks(tracks, 0)
                         push(Screen.NowPlaying)
                     }
-                    MetroTextButton("перемешать", Ic.SHUFFLE, Modifier.weight(1f)) {
+                    MetroTextButton(tr("перемешать"), Ic.SHUFFLE, Modifier.weight(1f)) {
                         app.player.playTracks(tracks.shuffled(), 0)
                         push(Screen.NowPlaying)
                     }
@@ -698,7 +700,7 @@ fun TrackListScreen(
                 FormatChips(formatCounts.map { it.key to it.value }, allTracks.size, activeFormat) { formatFilter = it }
             }
             if (tracks.isEmpty()) {
-                EmptyHint(if (searching && q.isNotEmpty()) "ничего не найдено" else "здесь пока пусто")
+                EmptyHint(if (searching && q.isNotEmpty()) tr("ничего не найдено") else tr("здесь пока пусто"))
             } else {
                 // При смене формата список собирается заново с чистым набором «уже влетевших» строк:
                 // строки снова влетают каскадом, а прокрутка начинается сверху.
@@ -756,15 +758,15 @@ fun SearchScreen(app: MetroApp, push: (Screen) -> Unit) {
 
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         Column(Modifier.padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 12.dp)) {
-            MText("МУЗЫКА", 12, color = c.subtle, weight = FontWeight.SemiBold, spacing = 2f)
-            MText("поиск", 46, Modifier.padding(top = 4.dp), lh = 1.1f, maxLines = 1)
+            MText(tr("МУЗЫКА"), 12, color = c.subtle, weight = FontWeight.SemiBold, spacing = 2f)
+            MText(tr("поиск"), 46, Modifier.padding(top = 4.dp), lh = 1.1f, maxLines = 1)
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.weight(1f).skinBorder(2.dp, c.fg).padding(12.dp)) {
-                if (query.isEmpty()) MText("трек, исполнитель, альбом", 20, color = c.inactive, maxLines = 1)
+                if (query.isEmpty()) MText(tr("трек, исполнитель, альбом"), 20, color = c.inactive, maxLines = 1)
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -785,25 +787,25 @@ fun SearchScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
         if (q.isEmpty()) {
-            EmptyHint("Введите название трека, исполнителя или альбома.")
+            EmptyHint(tr("Введите название трека, исполнителя или альбома."))
         } else if (artists.isEmpty() && albums.isEmpty() && tracks.isEmpty()) {
-            EmptyHint("ничего не найдено")
+            EmptyHint(tr("ничего не найдено"))
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (artists.isNotEmpty()) {
-                    item { SectionLabel("исполнители") }
+                    item { SectionLabel(tr("исполнители")) }
                     items(artists) { a ->
-                        TrackRow(a.name, plural(a.count, "трек", "трека", "треков"), false, { push(Screen.ArtistTracks(a.name)) })
+                        TrackRow(a.name, plural(a.count, tr("трек"), tr("трека"), tr("треков")), false, { push(Screen.ArtistTracks(a.name)) })
                     }
                 }
                 if (albums.isNotEmpty()) {
-                    item { SectionLabel("альбомы") }
+                    item { SectionLabel(tr("альбомы")) }
                     items(albums) { a ->
-                        TrackRow(a.name, "${a.artist} · ${plural(a.count, "трек", "трека", "треков")}", false, { push(Screen.AlbumTracks(a.id)) })
+                        TrackRow(a.name, "${a.artist} · ${plural(a.count, tr("трек"), tr("трека"), tr("треков"))}", false, { push(Screen.AlbumTracks(a.id)) })
                     }
                 }
                 if (tracks.isNotEmpty()) {
-                    item { SectionLabel("треки") }
+                    item { SectionLabel(tr("треки")) }
                     itemsIndexed(tracks) { i, t ->
                         TrackRow(
                             title = t.title,
@@ -833,7 +835,7 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
     val gifPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             gifScope.launch {
-                gifMsg = if (store.importNoteGif(uri)) null else "не удалось загрузить файл (нужна картинка или гифка до 12 МБ)"
+                gifMsg = if (store.importNoteGif(uri)) null else tr("не удалось загрузить файл (нужна картинка или гифка до 12 МБ)")
             }
         }
     }
@@ -844,12 +846,12 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)
     ) {
-        MText("МУЗЫКА", 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
-        MText("настройки", 46, Modifier.padding(top = 4.dp, bottom = 16.dp), lh = 1.1f)
+        MText(tr("МУЗЫКА"), 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
+        MText(tr("настройки"), 46, Modifier.padding(top = 4.dp, bottom = 16.dp), lh = 1.1f)
 
-        MText("ВНЕШНИЙ ВИД", 12, Modifier.padding(bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ВНЕШНИЙ ВИД"), 12, Modifier.padding(bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         OptionGroup(
-            "стиль",
+            tr("стиль"),
             listOf("Metro" to 0, "Windows 7" to 1, "Aero" to 2, "Material You" to 3),
             store.skin,
             Modifier.padding(bottom = 20.dp)
@@ -858,13 +860,13 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             com.metroplayer.SkinIcons.apply(app, id)
         }
         OptionGroup(
-            "тема",
-            listOf("тёмная" to 1, "светлая" to 2, "как в системе" to 0),
+            tr("тема"),
+            listOf(tr("тёмная") to 1, tr("светлая") to 2, tr("как в системе") to 0),
             store.themeMode,
             Modifier.padding(bottom = 20.dp)
         ) { store.setThemeMode(it) }
 
-        MText("цвет акцента", 14, color = c.subtle)
+        MText(tr("цвет акцента"), 14, color = c.subtle)
         Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AccentPalette.chunked(6).forEach { rowColors ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -882,23 +884,23 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
         MText(
-            if (store.accent == 0) "по умолчанию для темы" else "сбросить на цвет по умолчанию", 16,
+            if (store.accent == 0) tr("по умолчанию для темы") else tr("сбросить на цвет по умолчанию"), 16,
             Modifier
                 .padding(bottom = 24.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { store.setAccent(0) },
             color = if (store.accent == 0) c.subtle else c.accent
         )
 
-        MText("ВОСПРОИЗВЕДЕНИЕ", 12, Modifier.padding(bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ВОСПРОИЗВЕДЕНИЕ"), 12, Modifier.padding(bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         OptionGroup(
-            "экран «сейчас играет»",
-            listOf("обложка и строка текста" to 0, "текст вместо обложки" to 1),
+            tr("экран «сейчас играет»"),
+            listOf(tr("обложка и строка текста") to 0, tr("текст вместо обложки") to 1),
             store.nowMode,
             Modifier.padding(bottom = 20.dp)
         ) { store.chooseNowMode(it) }
 
         SettingToggle(
-            "кнопки под обложкой", "Перемешать, повтор и избранное на экране «сейчас играет». Меню «···» остаётся.",
+            tr("кнопки под обложкой"), tr("Перемешать, повтор и избранное на экране «сейчас играет». Меню «···» остаётся."),
             store.quickBar
         ) { store.chooseQuickBar(!store.quickBar) }
         Spacer(Modifier.height(12.dp))
@@ -910,43 +912,43 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
         }
         val missingFormat = store.defaultFormat.takeIf { it.isNotEmpty() && it !in libFormats }
         val formatOptions = buildList<Pair<String, String>> {
-            add("все форматы" to "")
-            libFormats.forEach { add(".$it" to it) }
-            if (missingFormat != null) add(".$missingFormat (нет в библиотеке)" to missingFormat)
+            add(tr("все форматы") to "")
+            libFormats.forEach { add(".${it}" to it) }
+            if (missingFormat != null) add(tr(".%s (нет в библиотеке)", missingFormat) to missingFormat)
         }
         OptionGroup(
-            "формат по умолчанию в списках",
+            tr("формат по умолчанию в списках"),
             formatOptions,
             store.defaultFormat,
             Modifier.padding(bottom = 4.dp)
         ) { store.chooseDefaultFormat(it) }
         MText(
-            "В любом списке сразу откроются треки только этого формата, если они там есть. Если нет — покажутся все.",
+            tr("В любом списке сразу откроются треки только этого формата, если они там есть. Если нет — покажутся все."),
             14, Modifier.padding(bottom = 20.dp), color = c.subtle
         )
 
-        MText("ГЛАВНЫЙ ЭКРАН", 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ГЛАВНЫЙ ЭКРАН"), 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         SettingToggle(
-            "значки на плитках", "Рисунок рядом с числом на плитках главного экрана.",
+            tr("значки на плитках"), tr("Рисунок рядом с числом на плитках главного экрана."),
             store.tileIcons
         ) { store.chooseTileIcons(!store.tileIcons) }
         Spacer(Modifier.height(8.dp))
         SettingToggle(
-            "плитка daily mix", "Если скрыта, daily mix остаётся в меню «···» на главном экране.",
+            tr("плитка daily mix"), tr("Если скрыта, daily mix остаётся в меню «···» на главном экране."),
             store.showMixTile
         ) { store.chooseShowMixTile(!store.showMixTile) }
         Spacer(Modifier.height(8.dp))
         SettingToggle(
-            "плитка статистики", "Если скрыта, статистика остаётся в меню «···» на главном экране.",
+            tr("плитка статистики"), tr("Если скрыта, статистика остаётся в меню «···» на главном экране."),
             store.showStatsTile
         ) { store.chooseShowStatsTile(!store.showStatsTile) }
         Spacer(Modifier.height(8.dp))
         SettingToggle(
-            "приветствие", "«Добрый вечер, имя» над плитками. Показывается только если имя указано.",
+            tr("приветствие"), tr("«Добрый вечер, имя» над плитками. Показывается только если имя указано."),
             store.greetingOn
         ) { store.chooseGreetingOn(!store.greetingOn) }
         MText(
-            if (store.userName.isBlank()) "указать имя" else "имя: ${store.userName} — изменить", 16,
+            if (store.userName.isBlank()) tr("указать имя") else tr("имя: %s — изменить", store.userName), 16,
             Modifier
                 .padding(top = 10.dp)
                 .metroPress(onClick = { nameDialog = true })
@@ -958,15 +960,15 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         SettingToggle(
-            "кружок загрузки", "Кружок из точек при загрузке и поиске. Если выключить, он нигде не показывается.",
+            tr("кружок загрузки"), tr("Кружок из точек при загрузке и поиске. Если выключить, он нигде не показывается."),
             store.loadingRing
         ) { store.chooseLoadingRing(!store.loadingRing) }
         Spacer(Modifier.height(20.dp))
 
-        MText("ЭКВАЛАЙЗЕР", 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ЭКВАЛАЙЗЕР"), 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         SettingToggle(
-            "включить эквалайзер",
-            "Действует на всю музыку в приложении.",
+            tr("включить эквалайзер"),
+            tr("Действует на всю музыку в приложении."),
             store.eqOn
         ) { store.chooseEqOn(!store.eqOn) }
         if (store.eqOn) {
@@ -980,54 +982,54 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
             val presetOptions = buildList<Pair<String, String>> {
                 EqPresets.all.forEach { add(it.name to it.id) }
-                if (store.eqPreset == "custom") add("Своё" to "custom")
+                if (store.eqPreset == "custom") add(tr("Своё") to "custom")
             }
-            OptionGroup("пресет", presetOptions, store.eqPreset, Modifier.padding(top = 12.dp)) {
+            OptionGroup(tr("пресет"), presetOptions, store.eqPreset, Modifier.padding(top = 12.dp)) {
                 if (it != "custom") store.chooseEqPreset(it)
             }
         }
         Spacer(Modifier.height(20.dp))
 
-        MText("ТЕКСТЫ ПЕСЕН", 12, Modifier.padding(bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ТЕКСТЫ ПЕСЕН"), 12, Modifier.padding(bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         OptionGroup(
-            "режим текста",
-            listOf("синхронно — автопрокрутка" to 0, "выделение — можно копировать" to 1),
+            tr("режим текста"),
+            listOf(tr("синхронно — автопрокрутка") to 0, tr("выделение — можно копировать") to 1),
             store.lyricsMode,
             Modifier.padding(bottom = 12.dp)
         ) { store.chooseLyricsMode(it) }
         OptionGroup(
-            "анимация текста",
-            listOf("новая — строки плывут, слова загораются" to 0, "старая — строки сменяются слайдом" to 1),
+            tr("анимация текста"),
+            listOf(tr("новая — строки плывут, слова загораются") to 0, tr("старая — строки сменяются слайдом") to 1),
             store.lyricsAnim,
             Modifier.padding(bottom = 12.dp)
         ) { store.chooseLyricsAnim(it) }
         SettingToggle(
-            "искать тексты автоматически", "lrclib.net — для текущего и следующего трека",
+            tr("искать тексты автоматически"), tr("lrclib.net — для текущего и следующего трека"),
             store.autoLyrics
         ) { store.chooseAutoLyrics(!store.autoLyrics) }
         SettingToggle(
-            "строка песни в мини-плеере",
-            "Заменяет исполнителя в уведомлении и на экране блокировки. Применится со следующей очереди.",
+            tr("строка песни в мини-плеере"),
+            tr("Заменяет исполнителя в уведомлении и на экране блокировки. Применится со следующей очереди."),
             store.lyricsInNotif
         ) { store.chooseLyricsInNotif(!store.lyricsInNotif) }
 
-        MText("СТАТИСТИКА", 12, Modifier.padding(top = 20.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("СТАТИСТИКА"), 12, Modifier.padding(top = 20.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         SettingToggle(
-            "вести статистику прослушиваний",
-            "Нужна для экрана статистики и Daily Mix. Данные хранятся только на этом телефоне.",
+            tr("вести статистику прослушиваний"),
+            tr("Нужна для экрана статистики и Daily Mix. Данные хранятся только на этом телефоне."),
             store.statsOn
         ) { store.chooseStatsOn(!store.statsOn) }
 
-        MText("ГИФКА ВМЕСТО НОТЫ", 12, Modifier.padding(top = 20.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ГИФКА ВМЕСТО НОТЫ"), 12, Modifier.padding(top = 20.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         MText(
-            "Показывается в тексте песни на проигрышах и вступлениях, когда в строке нет слов.",
+            tr("Показывается в тексте песни на проигрышах и вступлениях, когда в строке нет слов."),
             14, Modifier.padding(bottom = 12.dp), color = c.subtle
         )
         NoteGif(96.dp, Modifier.padding(bottom = 4.dp))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetroTextButton("выбрать свою", null) { gifPicker.launch(arrayOf("image/*")) }
+            MetroTextButton(tr("выбрать свою"), null) { gifPicker.launch(arrayOf("image/*")) }
             if (store.noteGif.isNotEmpty()) {
-                MetroTextButton("стандартная", null) {
+                MetroTextButton(tr("стандартная"), null) {
                     store.resetNoteGif()
                     gifMsg = null
                 }
@@ -1035,10 +1037,10 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
         }
         gifMsg?.let { MText(it, 14, Modifier.padding(top = 10.dp), color = c.accent) }
 
-        MetroTextButton("запустить мастер настройки", null, Modifier.padding(top = 20.dp)) { store.restartSetup() }
+        MetroTextButton(tr("запустить мастер настройки"), null, Modifier.padding(top = 20.dp)) { store.restartSetup() }
 
         MText(
-            "о приложении", 22,
+            tr("о приложении"), 22,
             Modifier
                 .padding(top = 20.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { push(Screen.About) },
@@ -1054,15 +1056,15 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
 fun PermissionScreen(onRequest: () -> Unit) {
     val c = Metro.colors
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        MText("МУЗЫКА", 12, color = c.subtle, weight = FontWeight.SemiBold, spacing = 2f)
-        MText("нужен доступ", 46, Modifier.padding(top = 4.dp), lh = 1.1f)
+        MText(tr("МУЗЫКА"), 12, color = c.subtle, weight = FontWeight.SemiBold, spacing = 2f)
+        MText(tr("нужен доступ"), 46, Modifier.padding(top = 4.dp), lh = 1.1f)
         MText(
-            "Разрешите доступ к аудиофайлам, чтобы плеер увидел вашу музыку. " +
-                "Если окно не появляется — включите разрешение в настройках приложения.",
+            tr("Разрешите доступ к аудиофайлам, чтобы плеер увидел вашу музыку. ") +
+                tr("Если окно не появляется — включите разрешение в настройках приложения."),
             18, Modifier.padding(top = 12.dp), color = c.subtle
         )
         MText(
-            "разрешить", 20,
+            tr("разрешить"), 20,
             Modifier
                 .padding(top = 28.dp)
                 .metroPress(onClick = onRequest)
@@ -1075,7 +1077,7 @@ fun PermissionScreen(onRequest: () -> Unit) {
 /* ═══════════════════ Диалоги ═══════════════════ */
 
 @Composable
-private fun MetroDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun MetroDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
@@ -1096,7 +1098,7 @@ fun NewPlaylistDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    MetroDialog("новый плейлист", onDismiss) {
+    MetroDialog(tr("новый плейлист"), onDismiss) {
         BasicTextField(
             value = name,
             onValueChange = { name = it },
@@ -1119,12 +1121,12 @@ fun NewPlaylistDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.End)
         ) {
             MText(
-                "отмена", 18,
+                tr("отмена"), 18,
                 Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
                 color = Color.White
             )
             MText(
-                "создать", 18,
+                tr("создать"), 18,
                 Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCreate(name) },
                 color = Color.White, weight = FontWeight.SemiBold
             )
@@ -1137,7 +1139,7 @@ fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
     var name by remember { mutableStateOf(current) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    MetroDialog("как вас зовут?", onDismiss) {
+    MetroDialog(tr("как вас зовут?"), onDismiss) {
         BasicTextField(
             value = name,
             onValueChange = { name = it.take(24) },
@@ -1155,12 +1157,12 @@ fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
             horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.End)
         ) {
             MText(
-                "отмена", 18,
+                tr("отмена"), 18,
                 Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
                 color = Color.White
             )
             MText(
-                "сохранить", 18,
+                tr("сохранить"), 18,
                 Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSave(name) },
                 color = Color.White, weight = FontWeight.SemiBold
             )
@@ -1171,7 +1173,7 @@ fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
 @Composable
 fun AddToPlaylistDialog(app: MetroApp, trackId: Long, onNew: () -> Unit, onDismiss: () -> Unit) {
     val playlists = app.store.playlists
-    MetroDialog("в плейлист", onDismiss) {
+    MetroDialog(tr("в плейлист"), onDismiss) {
         playlists.forEach { p ->
             MText(
                 p.name, 22,
@@ -1186,7 +1188,7 @@ fun AddToPlaylistDialog(app: MetroApp, trackId: Long, onNew: () -> Unit, onDismi
             )
         }
         MText(
-            "новый плейлист…", 22,
+            tr("новый плейлист…"), 22,
             Modifier
                 .fillMaxWidth()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onNew() }
@@ -1206,7 +1208,7 @@ private fun EqBand(label: String, gain: Float, onChange: (Float) -> Unit) {
     val thumbColor = c.accent
     Column(Modifier.width(58.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
         val g = gain.roundToInt()
-        MText(if (g > 0) "+$g" else "$g", 14, color = c.fg, maxLines = 1)
+        MText(if (g > 0) "+${g}" else "${g}", 14, color = c.fg, maxLines = 1)
         Box(
             Modifier
                 .weight(1f)
@@ -1254,8 +1256,8 @@ fun DailyMixScreen(app: MetroApp, push: (Screen) -> Unit, pop: () -> Unit, onAdd
     LaunchedEffect(app.repo.loaded, app.repo.tracks.size) { app.ensureDailyMix() }
     val tracks = app.store.mixIds.mapNotNull { app.repo.find(it) }
     TrackListScreen(
-        app, "ДЛЯ ВАС", "daily mix", tracks, push, pop, onAdd,
-        extraMenu = listOf(MenuEntry("собрать заново") { app.ensureDailyMix(force = true) })
+        app, tr("ДЛЯ ВАС"), "daily mix", tracks, push, pop, onAdd,
+        extraMenu = listOf(MenuEntry(tr("собрать заново")) { app.ensureDailyMix(force = true) })
     )
 }
 
@@ -1304,13 +1306,13 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
     val empty = log.plays.isEmpty() && log.listens.isEmpty()
 
     ListFrame(
-        app, "МУЗЫКА", "статистика", push,
-        menuItems = listOf(MenuEntry("настройки") { push(Screen.Settings) })
+        app, tr("МУЗЫКА"), tr("статистика"), push,
+        menuItems = listOf(MenuEntry(tr("настройки")) { push(Screen.Settings) })
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             OptionGroup(
-                "период",
-                listOf("7 дней" to 0, "30 дней" to 1, "всё время" to 2),
+                tr("период"),
+                listOf(tr("7 дней") to 0, tr("30 дней") to 1, tr("всё время") to 2),
                 period,
                 pad.padding(bottom = 12.dp)
             ) { period = it }
@@ -1318,29 +1320,29 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
             if (empty) {
                 MText(
                     if (app.store.statsOn) {
-                        "Статистика появится, когда вы послушаете несколько треков."
+                        tr("Статистика появится, когда вы послушаете несколько треков.")
                     } else {
-                        "Ведение статистики выключено. Включить: настройки → «статистика»."
+                        tr("Ведение статистики выключено. Включить: настройки → «статистика».")
                     },
                     16, pad.padding(top = 8.dp), color = c.subtle
                 )
             } else {
                 Row(pad, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StatCard(fmtTotal(summary.listenMs), "время", Modifier.weight(1f))
-                    StatCard("${summary.plays}", "прослушиваний", Modifier.weight(1f))
+                    StatCard(fmtTotal(summary.listenMs), tr("время"), Modifier.weight(1f))
+                    StatCard("${summary.plays}", tr("прослушиваний"), Modifier.weight(1f))
                 }
                 Row(pad.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StatCard("${summary.tracks}", "разных треков", Modifier.weight(1f))
-                    StatCard("${summary.artists}", "исполнителей", Modifier.weight(1f))
+                    StatCard("${summary.tracks}", tr("разных треков"), Modifier.weight(1f))
+                    StatCard("${summary.artists}", tr("исполнителей"), Modifier.weight(1f))
                 }
                 if (streak > 0) {
                     MText(
-                        "серия: ${plural(streak, "день", "дня", "дней")} подряд",
+                        tr("серия: %s подряд", plural(streak, tr("день"), tr("дня"), tr("дней"))),
                         16, pad.padding(top = 12.dp), color = c.fg
                     )
                 }
 
-                MText("ПО ДНЯМ", 12, pad.padding(top = 24.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+                MText(tr("ПО ДНЯМ"), 12, pad.padding(top = 24.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
                 val maxMs = (daily.maxOrNull() ?: 0L).coerceAtLeast(1L)
                 Row(
                     pad.fillMaxWidth().height(110.dp),
@@ -1358,20 +1360,20 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
                     }
                 }
                 Row(pad.padding(top = 4.dp)) {
-                    MText("${chartDays} дн. назад", 12, color = c.subtle)
+                    MText(tr("%s дн. назад", chartDays), 12, color = c.subtle)
                     Spacer(Modifier.weight(1f))
-                    MText("рекорд: ${fmtTotal(maxMs)}", 12, color = c.subtle)
+                    MText(tr("рекорд: %s", fmtTotal(maxMs)), 12, color = c.subtle)
                     Spacer(Modifier.weight(1f))
-                    MText("сегодня", 12, color = c.subtle)
+                    MText(tr("сегодня"), 12, color = c.subtle)
                 }
 
                 if (topTracks.isNotEmpty()) {
-                    MText("ЧАЩЕ ВСЕГО", 12, pad.padding(top = 24.dp, bottom = 4.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+                    MText(tr("ЧАЩЕ ВСЕГО"), 12, pad.padding(top = 24.dp, bottom = 4.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
                     val queue = topTracks.map { it.first }
                     topTracks.forEachIndexed { i, (t, n) ->
                         TrackRow(
                             title = t.title,
-                            subtitle = "${t.artist} · ${plural(n, "раз", "раза", "раз")}",
+                            subtitle = "${t.artist} · ${plural(n, tr("раз"), tr("раза"), tr("раз"))}",
                             highlighted = app.player.state.current?.id == t.id,
                             onClick = {
                                 app.player.playTracks(queue, i)
@@ -1382,7 +1384,7 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
                 }
 
                 if (topArtists.isNotEmpty()) {
-                    MText("ИСПОЛНИТЕЛИ", 12, pad.padding(top = 24.dp, bottom = 4.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+                    MText(tr("ИСПОЛНИТЕЛИ"), 12, pad.padding(top = 24.dp, bottom = 4.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
                     val top = topArtists.first().second.coerceAtLeast(1)
                     topArtists.forEach { (name, n) ->
                         Row(
@@ -1402,14 +1404,14 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
                                         .background(c.accent)
                                 )
                             }
-                            MText("$n", 16, Modifier.padding(start = 12.dp), color = c.subtle)
+                            MText("${n}", 16, Modifier.padding(start = 12.dp), color = c.subtle)
                         }
                     }
                 }
             }
 
             if (recent.isNotEmpty()) {
-                MText("НЕДАВНО ПРОСЛУШАНО", 12, pad.padding(top = 24.dp, bottom = 4.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+                MText(tr("НЕДАВНО ПРОСЛУШАНО"), 12, pad.padding(top = 24.dp, bottom = 4.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
                 recent.forEachIndexed { i, t ->
                     TrackRow(
                         title = t.title,
@@ -1421,12 +1423,12 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
                         }
                     )
                 }
-                MetroTextButton("все недавние", null, pad.padding(top = 8.dp)) { push(Screen.Recent) }
+                MetroTextButton(tr("все недавние"), null, pad.padding(top = 8.dp)) { push(Screen.Recent) }
             }
 
             if (!empty) {
                 MetroTextButton(
-                    if (confirmClear) "точно очистить? нажмите ещё раз" else "очистить статистику",
+                    if (confirmClear) tr("точно очистить? нажмите ещё раз") else tr("очистить статистику"),
                     null, pad.padding(top = 20.dp)
                 ) {
                     if (confirmClear) {

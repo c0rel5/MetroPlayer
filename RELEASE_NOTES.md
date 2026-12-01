@@ -1,3 +1,11 @@
+## Metro Player 2.15
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.15 · New
+- **English interface:** the app now follows your phone's language. Russian stays Russian, any other language shows English. There is no manual switch. English translation by corei5 (see About → credits).
+- **"Different song title?" on the lyrics tab:** if the lyrics aren't found because the song is tagged under another name, type the title (and optionally the artist) and search again. It's also available when lyrics are already loaded but wrong.
+
 ## Metro Player 2.14.3
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

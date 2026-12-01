@@ -1,5 +1,7 @@
 package com.metroplayer.data
 
+import com.metroplayer.tr
+
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -80,7 +82,7 @@ class LyricsStore(private val context: Context) {
         offsetPrefs.edit().putLong(id.toString(), v).apply()
     }
 
-    private fun file(id: Long) = File(dir, "$id.txt")
+    private fun file(id: Long) = File(dir, "${id}.txt")
 
     suspend fun load(id: Long): String? = withContext(Dispatchers.IO) {
         try {
@@ -126,21 +128,21 @@ class LyricsStore(private val context: Context) {
     suspend fun fetchOnline(t: Track): String? = withContext(Dispatchers.IO) {
         try {
             val title = URLEncoder.encode(t.title, "UTF-8")
-            val hasArtist = !t.artist.startsWith("неизвестн")
+            val hasArtist = !t.artist.startsWith(tr("неизвестн"))
             val artist = if (hasArtist) URLEncoder.encode(t.artist, "UTF-8") else ""
             val seconds = t.durationMs / 1000
 
             var obj: JSONObject? = null
             if (hasArtist) {
-                val album = if (t.album.startsWith("неизвестн")) "" else URLEncoder.encode(t.album, "UTF-8")
-                val url = "https://lrclib.net/api/get?artist_name=$artist&track_name=$title" +
-                    (if (album.isNotEmpty()) "&album_name=$album" else "") +
-                    "&duration=$seconds"
+                val album = if (t.album.startsWith(tr("неизвестн"))) "" else URLEncoder.encode(t.album, "UTF-8")
+                val url = "https://lrclib.net/api/get?artist_name=${artist}&track_name=${title}" +
+                    (if (album.isNotEmpty()) "&album_name=${album}" else "") +
+                    "&duration=${seconds}"
                 obj = request(url)?.let { JSONObject(it) }
             }
             if (obj == null || pick(obj) == null) {
                 val q = URLEncoder.encode(if (hasArtist) "${t.artist} ${t.title}" else t.title, "UTF-8")
-                val arr = request("https://lrclib.net/api/search?q=$q")?.let { JSONArray(it) }
+                val arr = request("https://lrclib.net/api/search?q=${q}")?.let { JSONArray(it) }
                 if (arr != null) {
                     var best: String? = null
                     for (i in 0 until arr.length()) {
@@ -159,6 +161,37 @@ class LyricsStore(private val context: Context) {
             } else {
                 pick(obj)
             }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Поиск по названию, которое ввёл пользователь (если в тегах трека оно другое). */
+    suspend fun fetchByName(title: String, artist: String, durationMs: Long): String? = withContext(Dispatchers.IO) {
+        try {
+            val t = title.trim()
+            val a = artist.trim()
+            if (t.isEmpty()) return@withContext null
+            val urls = ArrayList<String>()
+            urls.add("https://lrclib.net/api/search?track_name=" + URLEncoder.encode(t, "UTF-8") +
+                (if (a.isNotEmpty()) "&artist_name=" + URLEncoder.encode(a, "UTF-8") else ""))
+            urls.add("https://lrclib.net/api/search?q=" + URLEncoder.encode(if (a.isNotEmpty()) "${a} ${t}" else t, "UTF-8"))
+            for (u in urls) {
+                val arr = request(u)?.let { JSONArray(it) } ?: continue
+                var best: String? = null
+                var bestScore = Long.MAX_VALUE
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val text = pick(o) ?: continue
+                    val synced = o.has("syncedLyrics") && !o.isNull("syncedLyrics") && o.getString("syncedLyrics").isNotBlank()
+                    val dur = if (o.has("duration") && !o.isNull("duration")) (o.getDouble("duration") * 1000).toLong() else durationMs
+                    // ближе по длительности — лучше; синхронный текст предпочтительнее
+                    val score = kotlin.math.abs(dur - durationMs) + (if (synced) 0L else 20_000L)
+                    if (score < bestScore) { bestScore = score; best = text }
+                }
+                if (best != null) return@withContext best
+            }
+            null
         } catch (e: Exception) {
             null
         }

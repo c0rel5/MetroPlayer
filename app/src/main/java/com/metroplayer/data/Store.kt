@@ -1,5 +1,7 @@
 package com.metroplayer.data
 
+import com.metroplayer.tr
+
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -355,7 +357,7 @@ class Store(context: Context) {
 
     fun createPlaylist(name: String): Long {
         val id = System.currentTimeMillis()
-        playlists = playlists + Playlist(id, name.trim().ifEmpty { "плейлист" }, emptyList())
+        playlists = playlists + Playlist(id, name.trim().ifEmpty { tr("плейлист") }, emptyList())
         savePlaylists()
         return id
     }

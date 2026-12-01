@@ -1,5 +1,7 @@
 package com.metroplayer.data
 
+import com.metroplayer.tr
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,14 +77,14 @@ class PlayLog(context: Context) {
     fun addPlay(id: Long) {
         val t = System.currentTimeMillis()
         plays = plays + Play(t, id)
-        append("p,$t,$id")
+        append("p,${t},${id}")
         version++
     }
 
     fun addListen(ms: Long) {
         val t = System.currentTimeMillis()
         listens = listens + Listen(t, ms)
-        append("l,$t,$ms")
+        append("l,${t},${ms}")
         version++
     }
 

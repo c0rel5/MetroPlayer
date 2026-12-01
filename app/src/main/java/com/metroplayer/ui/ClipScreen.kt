@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +52,7 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
     val ctx = LocalContext.current
     val track = app.repo.find(trackId)
     if (track == null) {
-        EmptyHint("трек не найден")
+        EmptyHint(tr("трек не найден"))
         return
     }
     val scope = rememberCoroutineScope()
@@ -82,8 +84,8 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)
     ) {
-        MText("ВИДЕО", 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
-        MText("отрывок песни", 46, Modifier.padding(top = 4.dp, bottom = 16.dp), lh = 1.1f)
+        MText(tr("ВИДЕО"), 12, Modifier.padding(top = 24.dp), FontWeight.SemiBold, c.subtle, spacing = 2f)
+        MText(tr("отрывок песни"), 46, Modifier.padding(top = 4.dp, bottom = 16.dp), lh = 1.1f)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Cover(track, Modifier.size(84.dp))
@@ -93,9 +95,9 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
             }
         }
 
-        MText("ОТРЫВОК", 12, Modifier.padding(top = 24.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ОТРЫВОК"), 12, Modifier.padding(top = 24.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         MText(
-            "с ${fmt(safeStart)} до ${fmt(safeStart + lengthMs)}",
+            tr("с %s до %s", fmt(safeStart), fmt(safeStart + lengthMs)),
             18, Modifier.padding(bottom = 8.dp)
         )
         SeekBar(
@@ -104,26 +106,26 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
             onSeek = { startMs = it },
             modifier = Modifier.fillMaxWidth()
         )
-        MetroTextButton("взять текущее место", null, Modifier.padding(top = 12.dp)) {
+        MetroTextButton(tr("взять текущее место"), null, Modifier.padding(top = 12.dp)) {
             startMs = app.player.positionMs().coerceIn(0L, maxStart)
         }
         OptionGroup(
-            "длина",
-            clipLengths.mapIndexed { i, s -> "$s с" to i },
+            tr("длина"),
+            clipLengths.mapIndexed { i, s -> tr("%s с", s) to i },
             lengthIdx,
             Modifier.padding(top = 16.dp, bottom = 8.dp)
         ) { lengthIdx = it }
 
-        MText("ВИД", 12, Modifier.padding(top = 16.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(tr("ВИД"), 12, Modifier.padding(top = 16.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
         SettingToggle(
-            "текст песни в видео",
-            if (hasLyrics) "Строки появляются в такт музыке." else "Для этого трека нет текста с синхронизацией. Загрузите его на вкладке «текст».",
+            tr("текст песни в видео"),
+            if (hasLyrics) tr("Строки появляются в такт музыке.") else tr("Для этого трека нет текста с синхронизацией. Загрузите его на вкладке «текст»."),
             withLyrics && hasLyrics
         ) { if (hasLyrics) withLyrics = !withLyrics }
         Spacer(Modifier.height(12.dp))
         OptionGroup(
-            "фон",
-            listOf("чёрный (Metro)" to 0, "цвет акцента" to 1, "размытая обложка" to 2),
+            tr("фон"),
+            listOf(tr("чёрный (Metro)") to 0, tr("цвет акцента") to 1, tr("размытая обложка") to 2),
             bgStyle,
             Modifier.padding(bottom = 16.dp)
         ) { bgStyle = it }
@@ -138,14 +140,14 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
             ) {
                 MetroProgressRing(22.dp)
                 MText(
-                    "создаём видео… ${(progress * 100).toInt()}%", 16,
+                    tr("создаём видео… %s%", (progress * 100).toInt()), 16,
                     Modifier.padding(start = 12.dp), color = c.subtle
                 )
             }
-            MText("Не закрывайте этот экран, пока идёт создание.", 14, Modifier.padding(top = 4.dp), color = c.subtle)
-            MetroTextButton("отмена", null, Modifier.padding(top = 12.dp)) { job?.cancel() }
+            MText(tr("Не закрывайте этот экран, пока идёт создание."), 14, Modifier.padding(top = 4.dp), color = c.subtle)
+            MetroTextButton(tr("отмена"), null, Modifier.padding(top = 12.dp)) { job?.cancel() }
         } else {
-            MetroTextButton("создать видео", null) {
+            MetroTextButton(tr("создать видео"), null) {
                 error = null
                 result = null
                 progress = 0f
@@ -163,7 +165,7 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        error = e.message ?: "не удалось создать видео"
+                        error = e.message ?: tr("не удалось создать видео")
                     } finally {
                         working = false
                     }
@@ -174,29 +176,29 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
         error?.let { MText(it, 16, Modifier.padding(top = 12.dp), color = c.accent) }
 
         result?.let { r ->
-            MText("видео готово", 22, Modifier.padding(top = 20.dp), FontWeight.SemiBold, c.accent)
-            MText("Сохранено: ${r.location}", 16, Modifier.padding(top = 4.dp), color = c.subtle)
+            MText(tr("видео готово"), 22, Modifier.padding(top = 20.dp), FontWeight.SemiBold, c.accent)
+            MText(tr("Сохранено: %s", r.location), 16, Modifier.padding(top = 4.dp), color = c.subtle)
             if (r.silent) {
                 MText(
-                    "Видео получилось без звука: формат этого трека не удалось прочитать.",
+                    tr("Видео получилось без звука: формат этого трека не удалось прочитать."),
                     14, Modifier.padding(top = 4.dp), color = c.subtle
                 )
             }
             val uri = r.uri
             if (uri != null) {
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    MetroTextButton("поделиться", null) {
+                    MetroTextButton(tr("поделиться"), null) {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "video/mp4"
                             putExtra(Intent.EXTRA_STREAM, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         ctx.startActivity(
-                            Intent.createChooser(send, "Поделиться видео")
+                            Intent.createChooser(send, tr("Поделиться видео"))
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }
-                    MetroTextButton("открыть", null) {
+                    MetroTextButton(tr("открыть"), null) {
                         val view = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(uri, "video/mp4")
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -204,7 +206,7 @@ fun ClipScreen(app: MetroApp, trackId: Long, startMs0: Long) {
                         try {
                             ctx.startActivity(view)
                         } catch (e: Exception) {
-                            error = "нет приложения для просмотра видео"
+                            error = tr("нет приложения для просмотра видео")
                         }
                     }
                 }

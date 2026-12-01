@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -188,25 +190,25 @@ private fun ScreenHost(
         Screen.Albums -> AlbumsScreen(app, push)
         Screen.Playlists -> PlaylistsScreen(app, push, onNewPlaylist)
         Screen.Favorites -> TrackListScreen(
-            app, "МУЗЫКА", "избранное",
+            app, tr("МУЗЫКА"), tr("избранное"),
             repo.tracks.filter { it.id in store.favorites }, push, pop, onAdd, alphabetical = true
         )
-        Screen.AllTracks -> TrackListScreen(app, "МУЗЫКА", "все треки", repo.tracks, push, pop, onAdd, alphabetical = true)
+        Screen.AllTracks -> TrackListScreen(app, tr("МУЗЫКА"), tr("все треки"), repo.tracks, push, pop, onAdd, alphabetical = true)
         Screen.Settings -> SettingsScreen(app, push)
         Screen.About -> AboutScreen(app, push)
         Screen.Search -> SearchScreen(app, push)
-        Screen.Recent -> TrackListScreen(app, "МУЗЫКА", "недавние", recentTracks(app), push, pop, onAdd)
+        Screen.Recent -> TrackListScreen(app, tr("МУЗЫКА"), tr("недавние"), recentTracks(app), push, pop, onAdd)
         Screen.Stats -> StatsScreen(app, push)
         is Screen.Clip -> ClipScreen(app, screen.trackId, screen.startMs)
         Screen.DailyMix -> DailyMixScreen(app, push, pop, onAdd)
         is Screen.ArtistTracks -> TrackListScreen(
-            app, "ИСПОЛНИТЕЛЬ", screen.name,
+            app, tr("ИСПОЛНИТЕЛЬ"), screen.name,
             repo.tracks.filter { it.artist == screen.name }, push, pop, onAdd, alphabetical = true
         )
         is Screen.AlbumTracks -> {
             val album = repo.albums.firstOrNull { it.id == screen.albumId }
             TrackListScreen(
-                app, "АЛЬБОМ", album?.name ?: "альбом",
+                app, tr("АЛЬБОМ"), album?.name ?: tr("альбом"),
                 repo.tracks.filter { it.albumId == screen.albumId }.sortedBy { it.trackNo },
                 push, pop, onAdd
             )
@@ -214,7 +216,7 @@ private fun ScreenHost(
         is Screen.PlaylistTracks -> {
             val p = store.playlists.firstOrNull { it.id == screen.id }
             TrackListScreen(
-                app, "ПЛЕЙЛИСТ", p?.name ?: "плейлист",
+                app, tr("ПЛЕЙЛИСТ"), p?.name ?: tr("плейлист"),
                 p?.trackIds?.mapNotNull { repo.find(it) }.orEmpty(),
                 push, pop, onAdd, playlistId = screen.id
             )

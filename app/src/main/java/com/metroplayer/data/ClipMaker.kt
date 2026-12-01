@@ -1,5 +1,7 @@
 package com.metroplayer.data
 
+import com.metroplayer.tr
+
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -166,7 +168,7 @@ object ClipMaker {
                     if (idx == MediaCodec.INFO_TRY_AGAIN_LATER) {
                         if (!end) return
                         idle++
-                        if (idle > 500) throw IOException("видеокодер не отвечает")
+                        if (idle > 500) throw IOException(tr("видеокодер не отвечает"))
                         continue
                     }
                     idle = 0
@@ -215,7 +217,7 @@ object ClipMaker {
                     out[k] = Sample(o.data, k * total / out.size, o.flags)
                 }
             }
-            return Encoded(outFormat ?: throw IOException("видеокодер не вернул формат"), out)
+            return Encoded(outFormat ?: throw IOException(tr("видеокодер не вернул формат")), out)
         } finally {
             try {
                 enc.stop()
@@ -246,7 +248,7 @@ object ClipMaker {
                     break
                 }
             }
-            if (trackIndex < 0 || inFormat == null) throw IOException("в файле нет звука")
+            if (trackIndex < 0 || inFormat == null) throw IOException(tr("в файле нет звука"))
             ex.selectTrack(trackIndex)
             val startUs = startMs * 1000L
             ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
@@ -318,7 +320,7 @@ object ClipMaker {
                     if (wantFrames in 0..gotFrames) outputDone = true
                 }
             }
-            if (channels !in 1..2 || rate > 48_000) throw IOException("формат звука не поддерживается")
+            if (channels !in 1..2 || rate > 48_000) throw IOException(tr("формат звука не поддерживается"))
             return Pcm(out.toByteArray(), rate, channels)
         } finally {
             try {
@@ -348,7 +350,7 @@ object ClipMaker {
     /** Звук отрывка → AAC. Лёгкое нарастание в начале и затухание в конце. */
     private fun CoroutineScope.encodeAudio(context: Context, t: Track, startMs: Long, lengthMs: Long, onProgress: (Float) -> Unit): Encoded {
         val pcm = decodeAudio(context, t, startMs, lengthMs) { onProgress(it * 0.5f) }
-        if (pcm.data.isEmpty()) throw IOException("не удалось прочитать звук")
+        if (pcm.data.isEmpty()) throw IOException(tr("не удалось прочитать звук"))
 
         // нарастание 80 мс и затухание 500 мс
         val bb = ByteBuffer.wrap(pcm.data).order(ByteOrder.LITTLE_ENDIAN)
@@ -424,7 +426,7 @@ object ClipMaker {
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                 }
             }
-            return Encoded(outFormat ?: throw IOException("аудиокодер не вернул формат"), out)
+            return Encoded(outFormat ?: throw IOException(tr("аудиокодер не вернул формат")), out)
         } finally {
             try {
                 enc.stop()
@@ -463,25 +465,25 @@ object ClipMaker {
     private fun saveToGallery(context: Context, file: File, name: String): Pair<Uri?, String> {
         if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, "$name.mp4")
+                put(MediaStore.Video.Media.DISPLAY_NAME, "${name}.mp4")
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
                 put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MetroPlayer")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("не удалось сохранить видео")
-            val stream = resolver.openOutputStream(uri) ?: throw IOException("не удалось сохранить видео")
+                ?: throw IOException(tr("не удалось сохранить видео"))
+            val stream = resolver.openOutputStream(uri) ?: throw IOException(tr("не удалось сохранить видео"))
             stream.use { o -> file.inputStream().use { it.copyTo(o) } }
             values.clear()
             values.put(MediaStore.Video.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            return uri to "Фильмы/MetroPlayer"
+            return uri to tr("Фильмы/MetroPlayer")
         }
         // старые Android: без разрешений можно писать только в папку приложения
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
         dir.mkdirs()
-        val dest = File(dir, "$name.mp4")
+        val dest = File(dir, "${name}.mp4")
         file.copyTo(dest, overwrite = true)
         return null to dest.absolutePath
     }
@@ -579,7 +581,7 @@ object ClipMaker {
             drawBackground(c)
 
             // подписи сверху
-            c.drawText("СЕЙЧАС ИГРАЕТ", marginX, 92f, captionPaint)
+            c.drawText(tr("СЕЙЧАС ИГРАЕТ"), marginX, 92f, captionPaint)
             c.drawText("METRO PLAYER", W - marginX, 92f, captionDimPaint)
 
             // обложка «раскрывается» от левого края, плитки заезжают справа
@@ -607,7 +609,7 @@ object ClipMaker {
             fill.color = tileB
             c.drawRect(tileX + dx2, y2, tileX + dx2 + tileW, y2 + tileH, fill)
             c.drawText(clock(startMs + tMs), tileX + dx2 + tileW / 2f, y2 + tileH / 2f + 6f, tileBig)
-            c.drawText("из " + clock(track.durationMs), tileX + dx2 + tileW / 2f, y2 + tileH / 2f + 44f, tileSmall)
+            c.drawText(tr("из ") + clock(track.durationMs), tileX + dx2 + tileW / 2f, y2 + tileH / 2f + 44f, tileSmall)
 
             // название и исполнитель
             val e = ease((t - 0.3f) / 0.5f)

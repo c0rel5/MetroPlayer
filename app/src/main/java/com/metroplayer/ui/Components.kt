@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -622,7 +624,7 @@ fun TrackRow(
                 Box(
                     Modifier
                         .size(48.dp)
-                        .semantics { contentDescription = "меню трека" }
+                        .semantics { contentDescription = tr("меню трека") }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onMore),
                     contentAlignment = Alignment.Center
                 ) {
@@ -701,7 +703,7 @@ fun SettingToggle(label: String, hint: String?, checked: Boolean, onToggle: () -
             if (hint != null) MText(hint, 13, Modifier.padding(top = 2.dp), color = c.subtle)
         }
         MText(
-            if (checked) "вкл" else "выкл", 14,
+            if (checked) tr("вкл") else tr("выкл"), 14,
             Modifier.padding(end = 10.dp), color = if (checked) c.accent else c.subtle
         )
         MetroSwitch(checked, onToggle)
@@ -810,9 +812,9 @@ fun MetroProgressDots(modifier: Modifier = Modifier) {
 @Composable
 fun PlayerButtons(app: MetroApp) {
     val st = app.player.state
-    MetroCircleButton(44.dp, Ic.PREV, 24.dp, Color.White, "предыдущий") { app.player.previous() }
-    MetroCircleButton(44.dp, if (st.isPlaying) Ic.PAUSE else Ic.PLAY, 24.dp, Color.White, if (st.isPlaying) "пауза" else "играть") { app.player.togglePlay() }
-    MetroCircleButton(44.dp, Ic.NEXT, 24.dp, Color.White, "следующий") { app.player.next() }
+    MetroCircleButton(44.dp, Ic.PREV, 24.dp, Color.White, tr("предыдущий")) { app.player.previous() }
+    MetroCircleButton(44.dp, if (st.isPlaying) Ic.PAUSE else Ic.PLAY, 24.dp, Color.White, if (st.isPlaying) tr("пауза") else tr("играть")) { app.player.togglePlay() }
+    MetroCircleButton(44.dp, Ic.NEXT, 24.dp, Color.White, tr("следующий")) { app.player.next() }
 }
 
 @Composable
@@ -886,9 +888,9 @@ fun MiniPlayerBar(
                 }
                 MetroCircleButton(
                     42.dp, if (st.isPlaying) Ic.PAUSE else Ic.PLAY, 22.dp, Color.White,
-                    if (st.isPlaying) "пауза" else "играть"
+                    if (st.isPlaying) tr("пауза") else tr("играть")
                 ) { app.player.togglePlay() }
-                MetroCircleButton(42.dp, Ic.NEXT, 22.dp, Color.White, "следующий") { app.player.next() }
+                MetroCircleButton(42.dp, Ic.NEXT, 22.dp, Color.White, tr("следующий")) { app.player.next() }
             } else {
                 Spacer(Modifier.weight(1f))
             }

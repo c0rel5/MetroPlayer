@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -86,62 +88,62 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
     val cur = st.current
     val items = buildList {
         if (cur != null) {
-            add(MenuEntry(if (store.isFavorite(cur.id)) "убрать из избранного" else "в избранное") {
+            add(MenuEntry(if (store.isFavorite(cur.id)) tr("убрать из избранного") else tr("в избранное")) {
                 store.toggleFavorite(cur.id)
             })
-            add(MenuEntry("в плейлист…") { onAddToPlaylist(cur.id) })
-            add(MenuEntry("видео-отрывок…") { push(Screen.Clip(cur.id, app.player.positionMs())) })
+            add(MenuEntry(tr("в плейлист…")) { onAddToPlaylist(cur.id) })
+            add(MenuEntry(tr("видео-отрывок…")) { push(Screen.Clip(cur.id, app.player.positionMs())) })
         }
-        add(MenuEntry(if (st.shuffle) "перемешать: вкл" else "перемешать: выкл") { app.player.toggleShuffle() })
+        add(MenuEntry(if (st.shuffle) tr("перемешать: вкл") else tr("перемешать: выкл")) { app.player.toggleShuffle() })
         add(
             MenuEntry(
                 when (st.repeatMode) {
-                    Player.REPEAT_MODE_ALL -> "повтор: все"
-                    Player.REPEAT_MODE_ONE -> "повтор: один"
-                    else -> "повтор: выкл"
+                    Player.REPEAT_MODE_ALL -> tr("повтор: все")
+                    Player.REPEAT_MODE_ONE -> tr("повтор: один")
+                    else -> tr("повтор: выкл")
                 }
             ) { app.player.cycleRepeat() }
         )
-        add(MenuEntry(if (store.nowMode == 1) "вид: текст" else "вид: обложка") {
+        add(MenuEntry(if (store.nowMode == 1) tr("вид: текст") else tr("вид: обложка")) {
             store.chooseNowMode(1 - store.nowMode)
         })
-        add(MenuEntry("скорость: ${"%.2f".format(java.util.Locale.US, st.speed).trimEnd('0').trimEnd('.')}×") { app.player.cycleSpeed() })
+        add(MenuEntry(tr("скорость: %s×", "%.2f".format(java.util.Locale.US, st.speed).trimEnd('0').trimEnd('.'))) { app.player.cycleSpeed() })
         add(
             MenuEntry(
-                if (app.player.sleepMinutes == 0) "таймер сна: выкл" else "таймер сна: ${app.player.sleepMinutes} мин"
+                if (app.player.sleepMinutes == 0) tr("таймер сна: выкл") else tr("таймер сна: %s мин", app.player.sleepMinutes)
             ) { app.player.cycleSleep() }
         )
         add(
-            MenuEntry(app.cast.active?.let { "играет на: ${it.name}" } ?: "воспроизвести на ТВ…") {
+            MenuEntry(app.cast.active?.let { tr("играет на: %s", it.name) } ?: tr("воспроизвести на ТВ…")) {
                 castMenu = true
                 app.cast.startScan()
             }
         )
-        add(MenuEntry("настройки") { push(Screen.Settings) })
+        add(MenuEntry(tr("настройки")) { push(Screen.Settings) })
     }
 
     // устройства рядом: список пополняется по мере того, как они находятся
     val castItems = buildList {
         val active = app.cast.active
-        add(MenuEntry(if (active == null) "этот телефон  ●" else "этот телефон") { app.cast.disconnect() })
+        add(MenuEntry(if (active == null) tr("этот телефон  ●") else tr("этот телефон")) { app.cast.disconnect() })
         app.cast.devices.forEach { d ->
             val label = if (d.isCast) "${d.name} · Cast" else d.name
-            add(MenuEntry(if (d == active) "$label  ●" else label) { app.cast.connect(d) })
+            add(MenuEntry(if (d == active) "${label}  ●" else label) { app.cast.connect(d) })
         }
         if (active != null && app.cast.status.isNotEmpty()) {
             add(MenuEntry("● ${app.cast.status}") { castMenu = true })
         }
         app.cast.others.forEach { n ->
-            add(MenuEntry("$n (не поддерживается)") {
-                app.cast.explain("AirPlay не поддерживается. Поддерживаются Google Cast и DLNA/UPnP.")
+            add(MenuEntry(tr("%s (не поддерживается)", n)) {
+                app.cast.explain(tr("AirPlay не поддерживается. Поддерживаются Google Cast и DLNA/UPnP."))
                 castMenu = true
             })
         }
         if (!app.cast.scanning && app.cast.devices.isEmpty() && app.cast.note.isNotEmpty()) {
-            add(MenuEntry("DLNA не найдено: ${app.cast.note}") { castMenu = true })
+            add(MenuEntry(tr("DLNA не найдено: %s", app.cast.note)) { castMenu = true })
         }
         add(
-            MenuEntry(if (app.cast.scanning) "поиск устройств…" else "искать снова", loading = app.cast.scanning) {
+            MenuEntry(if (app.cast.scanning) tr("поиск устройств…") else tr("искать снова"), loading = app.cast.scanning) {
                 castMenu = true
                 app.cast.startScan()
             }
@@ -153,12 +155,12 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
     val qTrack = st.queue.getOrNull(qi)
     val queueItems = buildList {
         if (qTrack != null) {
-            add(MenuEntry("играть") { app.player.seekToIndex(qi) })
-            add(MenuEntry(if (store.isFavorite(qTrack.id)) "убрать из избранного" else "в избранное") {
+            add(MenuEntry(tr("играть")) { app.player.seekToIndex(qi) })
+            add(MenuEntry(if (store.isFavorite(qTrack.id)) tr("убрать из избранного") else tr("в избранное")) {
                 store.toggleFavorite(qTrack.id)
             })
-            add(MenuEntry("в плейлист…") { onAddToPlaylist(qTrack.id) })
-            add(MenuEntry("убрать из очереди") { app.player.removeFromQueue(qi) })
+            add(MenuEntry(tr("в плейлист…")) { onAddToPlaylist(qTrack.id) })
+            add(MenuEntry(tr("убрать из очереди")) { app.player.removeFromQueue(qi) })
         }
     }
 
@@ -169,8 +171,8 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
     Box(Modifier.fillMaxSize()) {
         MetroPivot(
             state = pager,
-            caption = app.cast.active?.let { "МУЗЫКА · ${it.name.uppercase()}" } ?: "МУЗЫКА",
-            titles = listOf("сейчас играет", "очередь", "история", "текст"),
+            caption = app.cast.active?.let { tr("МУЗЫКА · %s", it.name.uppercase()) } ?: tr("МУЗЫКА"),
+            titles = listOf(tr("сейчас играет"), tr("очередь"), tr("история"), tr("текст")),
             modifier = Modifier.fillMaxSize()
         ) { page ->
             when (page) {
@@ -203,7 +205,7 @@ fun NowPlayingScreen(app: MetroApp, push: (Screen) -> Unit, onAddToPlaylist: (Lo
             MetroBottomBar(onMore = { menu = true }) { PlayerButtons(app) }
         }
         MetroMenu(menu, items) { menu = false }
-        MetroMenu(castMenu, castItems, header = "воспроизвести на") { castMenu = false }
+        MetroMenu(castMenu, castItems, header = tr("воспроизвести на")) { castMenu = false }
         MetroMenu(qMenu, queueItems, header = qTrack?.title) { qMenu = false }
     }
 }
@@ -289,8 +291,8 @@ private fun NowPage(
             // при смене трека название и исполнитель «уезжают» влево, новые приезжают справа
             AnimatedContent(
                 targetState = Pair(
-                    t?.title ?: "ничего не играет",
-                    if (t != null) "${t.artist} · ${t.album}" else "выберите музыку в коллекции"
+                    t?.title ?: tr("ничего не играет"),
+                    if (t != null) "${t.artist} · ${t.album}" else tr("выберите музыку в коллекции")
                 ),
                 transitionSpec = {
                     (slideInHorizontally(tween(320)) { it / 4 } + fadeIn(tween(320))) togetherWith
@@ -314,12 +316,12 @@ private fun NowPage(
                 horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MetroCircleButton(56.dp, Ic.PREV, 24.dp, c.fg, "предыдущий") { app.player.previous() }
+                MetroCircleButton(56.dp, Ic.PREV, 24.dp, c.fg, tr("предыдущий")) { app.player.previous() }
                 MetroCircleButton(
                     72.dp, if (st.isPlaying) Ic.PAUSE else Ic.PLAY, 30.dp, c.fg,
-                    if (st.isPlaying) "пауза" else "играть"
+                    if (st.isPlaying) tr("пауза") else tr("играть")
                 ) { app.player.togglePlay() }
-                MetroCircleButton(56.dp, Ic.NEXT, 24.dp, c.fg, "следующий") { app.player.next() }
+                MetroCircleButton(56.dp, Ic.NEXT, 24.dp, c.fg, tr("следующий")) { app.player.next() }
             }
             // быстрые режимы: перемешать · повтор · избранное · меню
             Row(
@@ -328,13 +330,13 @@ private fun NowPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (app.store.quickBar) {
-                    RoundIconButton(Ic.SHUFFLE, if (st.shuffle) c.accent else c.subtle, "перемешать") { app.player.toggleShuffle() }
+                    RoundIconButton(Ic.SHUFFLE, if (st.shuffle) c.accent else c.subtle, tr("перемешать")) { app.player.toggleShuffle() }
                     RoundIconButton(
                         if (st.repeatMode == Player.REPEAT_MODE_ONE) Ic.REPEAT_ONE else Ic.REPEAT,
                         if (st.repeatMode != Player.REPEAT_MODE_OFF) c.accent else c.subtle,
-                        "повтор"
+                        tr("повтор")
                     ) { app.player.cycleRepeat() }
-                    RoundIconButton(Ic.HEART, if (fav) c.accent else c.subtle, "избранное", filled = fav) {
+                    RoundIconButton(Ic.HEART, if (fav) c.accent else c.subtle, tr("избранное"), filled = fav) {
                         if (t != null) app.store.toggleFavorite(t.id)
                     }
                 } else {
@@ -355,13 +357,13 @@ private fun QueuePage(app: MetroApp, st: PlayerState, onMore: (Int) -> Unit) {
     // индексы треков в том порядке, в котором они реально заиграют (при shuffle он не совпадает со списком)
     val order = st.order.filter { it in st.queue.indices }
     if (order.isEmpty()) {
-        EmptyHint("очередь пуста")
+        EmptyHint(tr("очередь пуста"))
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             MText(
-                "в очереди: ${plural(order.size, "трек", "трека", "треков")} · удерживайте трек для меню", 13,
+                tr("в очереди: %s · удерживайте трек для меню", plural(order.size, tr("трек"), tr("трека"), tr("треков"))), 13,
                 Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp), color = Metro.colors.subtle
             )
         }
@@ -384,7 +386,7 @@ private fun QueuePage(app: MetroApp, st: PlayerState, onMore: (Int) -> Unit) {
 private fun HistoryPage(app: MetroApp) {
     val tracks = app.store.history.mapNotNull { app.repo.find(it) }
     if (tracks.isEmpty()) {
-        EmptyHint("история пока пуста")
+        EmptyHint(tr("история пока пуста"))
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {

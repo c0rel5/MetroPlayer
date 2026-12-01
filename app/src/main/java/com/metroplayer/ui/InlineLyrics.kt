@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -134,8 +136,8 @@ fun LyricsStrip(lyrics: Lyrics?, pos: Long, onOpen: () -> Unit, classic: Boolean
         verticalArrangement = Arrangement.Center
     ) {
         when {
-            lyrics == null -> MText("текст: найти…", 16, color = c.inactive)
-            !lyrics.synced -> MText("текст песни · открыть", 16, color = c.subtle)
+            lyrics == null -> MText(tr("текст: найти…"), 16, color = c.inactive)
+            !lyrics.synced -> MText(tr("текст песни · открыть"), 16, color = c.subtle)
             else -> {
                 val i = activeIndex(lyrics, pos)
                 val brk = inBreak(lyrics, i, pos)
@@ -204,9 +206,9 @@ fun LyricsCoverPanel(
     ) {
         when {
             lyrics == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                MText("текста пока нет", 20, color = c.subtle)
+                MText(tr("текста пока нет"), 20, color = c.subtle)
                 MText(
-                    "найти текст →", 18,
+                    tr("найти текст →"), 18,
                     Modifier
                         .padding(top = 12.dp)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen),

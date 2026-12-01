@@ -1,5 +1,7 @@
 package com.metroplayer.ui
 
+import com.metroplayer.tr
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -36,6 +38,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.focusRequester
 import com.metroplayer.MetroApp
 import com.metroplayer.data.LrcParser
 import com.metroplayer.player.PlayerState
@@ -89,7 +93,7 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
             scope.launch {
                 val txt = app.lyrics.readUri(uri)
                 if (txt.isNullOrBlank()) {
-                    msg = "не удалось прочитать файл"
+                    msg = tr("не удалось прочитать файл")
                 } else {
                     app.lyrics.save(tr.id, txt)
                     raw = txt
@@ -108,7 +112,7 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
                 val res = app.lyrics.fetchOnline(tr)
                 busy = false
                 if (res == null) {
-                    msg = "не найдено (или нет сети)"
+                    msg = tr("не найдено (или нет сети)")
                 } else {
                     app.lyrics.save(tr.id, res)
                     raw = res
@@ -117,8 +121,30 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
         }
     }
 
+    var askName by remember(track?.id) { mutableStateOf(false) }
+    val searchByName: (String, String) -> Unit = { title, artist ->
+        val tr = track
+        if (tr != null && !busy) {
+            busy = true
+            msg = null
+            scope.launch {
+                val res = app.lyrics.fetchByName(title, artist, tr.durationMs)
+                busy = false
+                if (res == null) {
+                    msg = tr("не удалось найти по этому названию")
+                } else {
+                    app.lyrics.save(tr.id, res)
+                    raw = res
+                }
+            }
+        }
+    }
+    if (askName && track != null) {
+        LyricsNameDialog(track.title, onSearch = { t, a -> askName = false; searchByName(t, a) }, onDismiss = { askName = false })
+    }
+
     if (track == null) {
-        EmptyHint("ничего не играет")
+        EmptyHint(tr("ничего не играет"))
         return
     }
     if (!loaded) return
@@ -126,13 +152,14 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
     val text = raw
     if (text == null) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
-            MText("для этого трека текста пока нет", 20, color = c.subtle)
+            MText(tr("для этого трека текста пока нет"), 20, color = c.subtle)
             if (busy) MetroProgressRing(26.dp, modifier = Modifier.padding(top = 12.dp))
-            TextButton(if (busy) "поиск…" else "найти в интернете", enabled = !busy, onClick = search)
-            TextButton("выбрать файл .lrc / .txt") { picker.launch(arrayOf("*/*")) }
+            TextButton(if (busy) tr("поиск…") else tr("найти в интернете"), enabled = !busy, onClick = search)
+            TextButton(tr("другое название песни?"), enabled = !busy) { askName = true }
+            TextButton(tr("выбрать файл .lrc / .txt")) { picker.launch(arrayOf("*/*")) }
             msg?.let { MText(it, 16, Modifier.padding(top = 16.dp), color = c.accent) }
             MText(
-                "Синхронный текст подсвечивает строки по ходу песни. Нажмите на строку, чтобы перемотать к ней.",
+                tr("Синхронный текст подсвечивает строки по ходу песни. Нажмите на строку, чтобы перемотать к ней."),
                 14, Modifier.padding(top = 24.dp), color = c.subtle
             )
         }
@@ -146,9 +173,10 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
     val actions: @Composable () -> Unit = {
         Column(Modifier.padding(top = 20.dp)) {
             if (busy) MetroProgressRing(22.dp, modifier = Modifier.padding(bottom = 6.dp))
-            LinkText(if (busy) "поиск…" else "найти заново") { search() }
-            LinkText("выбрать файл .lrc / .txt") { picker.launch(arrayOf("*/*")) }
-            LinkText("удалить текст") {
+            LinkText(if (busy) tr("поиск…") else tr("найти заново")) { search() }
+            LinkText(tr("другое название песни?")) { askName = true }
+            LinkText(tr("выбрать файл .lrc / .txt")) { picker.launch(arrayOf("*/*")) }
+            LinkText(tr("удалить текст")) {
                 scope.launch {
                     app.lyrics.delete(track.id)
                     raw = null
@@ -164,7 +192,7 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            listOf("синхронно" to 0, "выделение" to 1).forEach { (label, mode) ->
+            listOf(tr("синхронно") to 0, tr("выделение") to 1).forEach { (label, mode) ->
                 MText(
                     label, 18,
                     Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -182,7 +210,7 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MText("сдвиг: " + (if (shift > 0) "+" else "") + (shift / 1000.0) + " с", 14, color = c.subtle)
+                MText(tr("сдвиг: ") + (if (shift > 0) "+" else "") + (shift / 1000.0) + tr(" с"), 14, color = c.subtle)
                 MText(
                     "−0.5", 18,
                     Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -300,6 +328,55 @@ fun LyricsPage(app: MetroApp, st: PlayerState, pos: Long) {
                 }
                 item { actions() }
             }
+        }
+    }
+}
+
+/** Окно «другое название песни?»: если в тегах трека название не то, под которым текст есть в базе. */
+@Composable
+private fun LyricsNameDialog(initialTitle: String, onSearch: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var title by remember { mutableStateOf(initialTitle) }
+    var artist by remember { mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val field: @Composable (String, String, (String) -> Unit, Modifier) -> Unit = { label, value, change, mod ->
+        MText(label, 14, Modifier.padding(top = 12.dp, bottom = 4.dp), color = androidx.compose.ui.graphics.Color(0xFFBBBBBB))
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = change,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 20.sp,
+                fontFamily = MetroFont,
+                fontWeight = FontWeight.Light
+            ),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.White),
+            modifier = mod
+                .fillMaxWidth()
+                .skinBorder(2.dp, androidx.compose.ui.graphics.Color(0xFF8A8A8A))
+                .padding(12.dp)
+        )
+    }
+    MetroDialog(tr("Напишите название песни здесь"), onDismiss) {
+        field(tr("Название"), title, { title = it.take(100) }, Modifier.focusRequester(focus))
+        field(tr("Исполнитель (необязательно)"), artist, { artist = it.take(100) }, Modifier)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.End)
+        ) {
+            MText(
+                tr("отмена"), 18,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
+                color = androidx.compose.ui.graphics.Color.White
+            )
+            MText(
+                tr("искать"), 18,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    if (title.isNotBlank()) onSearch(title, artist)
+                },
+                color = androidx.compose.ui.graphics.Color.White, weight = FontWeight.SemiBold
+            )
         }
     }
 }

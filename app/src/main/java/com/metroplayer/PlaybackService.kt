@@ -203,21 +203,21 @@ class PlaybackService : MediaSessionService() {
         val repeat = p?.repeatMode ?: Player.REPEAT_MODE_OFF
         return listOf(
             CommandButton.Builder()
-                .setDisplayName(if (fav) "Убрать из избранного" else "В избранное")
+                .setDisplayName(if (fav) tr("Убрать из избранного") else tr("В избранное"))
                 .setIconResId(if (fav) R.drawable.ic_cmd_heart_on else R.drawable.ic_cmd_heart_off)
                 .setSessionCommand(favCmd)
                 .build(),
             CommandButton.Builder()
-                .setDisplayName(if (shuffle) "Перемешивание: вкл" else "Перемешивание: выкл")
+                .setDisplayName(if (shuffle) tr("Перемешивание: вкл") else tr("Перемешивание: выкл"))
                 .setIconResId(if (shuffle) R.drawable.ic_cmd_shuffle_on else R.drawable.ic_cmd_shuffle_off)
                 .setSessionCommand(shuffleCmd)
                 .build(),
             CommandButton.Builder()
                 .setDisplayName(
                     when (repeat) {
-                        Player.REPEAT_MODE_ONE -> "Повтор: один трек"
-                        Player.REPEAT_MODE_ALL -> "Повтор: всё"
-                        else -> "Повтор: выкл"
+                        Player.REPEAT_MODE_ONE -> tr("Повтор: один трек")
+                        Player.REPEAT_MODE_ALL -> tr("Повтор: всё")
+                        else -> tr("Повтор: выкл")
                     }
                 )
                 .setIconResId(
