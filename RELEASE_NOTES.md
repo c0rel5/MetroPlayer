@@ -1,3 +1,10 @@
+## Metro Player 2.17.2
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.17.2 · Fixed
+- **Build error:** the snowflake backdrop class clashed with the falling-snow class; renamed.
+
 ## Metro Player 2.17.1
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

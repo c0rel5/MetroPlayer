@@ -11,16 +11,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Одна снежинка: положение (доли экрана), размер (доли ширины), поворот, яркость. */
-private class Flake(val x: Float, val y: Float, val size: Float, val rot: Float, val a: Float)
+private class BackdropFlake(val x: Float, val y: Float, val size: Float, val rot: Float, val a: Float)
 
 private val FLAKES = listOf(
-    Flake(0.88f, 0.05f, 0.30f, 12f, 1.0f), Flake(0.10f, 0.12f, 0.12f, 40f, 0.7f),
-    Flake(0.62f, 0.20f, 0.17f, 5f, 0.8f), Flake(0.05f, 0.30f, 0.26f, 25f, 0.9f),
-    Flake(0.92f, 0.38f, 0.14f, 50f, 0.7f), Flake(0.45f, 0.45f, 0.34f, 18f, 1.0f),
-    Flake(0.12f, 0.55f, 0.10f, 33f, 0.6f), Flake(0.80f, 0.60f, 0.28f, 8f, 0.95f),
-    Flake(0.30f, 0.70f, 0.20f, 45f, 0.8f), Flake(0.95f, 0.78f, 0.12f, 20f, 0.65f),
-    Flake(0.55f, 0.85f, 0.15f, 55f, 0.75f), Flake(0.08f, 0.90f, 0.32f, 10f, 1.0f),
-    Flake(0.72f, 0.96f, 0.22f, 30f, 0.85f)
+    BackdropFlake(0.88f, 0.05f, 0.30f, 12f, 1.0f), BackdropFlake(0.10f, 0.12f, 0.12f, 40f, 0.7f),
+    BackdropFlake(0.62f, 0.20f, 0.17f, 5f, 0.8f), BackdropFlake(0.05f, 0.30f, 0.26f, 25f, 0.9f),
+    BackdropFlake(0.92f, 0.38f, 0.14f, 50f, 0.7f), BackdropFlake(0.45f, 0.45f, 0.34f, 18f, 1.0f),
+    BackdropFlake(0.12f, 0.55f, 0.10f, 33f, 0.6f), BackdropFlake(0.80f, 0.60f, 0.28f, 8f, 0.95f),
+    BackdropFlake(0.30f, 0.70f, 0.20f, 45f, 0.8f), BackdropFlake(0.95f, 0.78f, 0.12f, 20f, 0.65f),
+    BackdropFlake(0.55f, 0.85f, 0.15f, 55f, 0.75f), BackdropFlake(0.08f, 0.90f, 0.32f, 10f, 1.0f),
+    BackdropFlake(0.72f, 0.96f, 0.22f, 30f, 0.85f)
 )
 
 private fun DrawScope.flake(cx: Float, cy: Float, r: Float, rotDeg: Float, color: Color) {
