@@ -1,3 +1,17 @@
+## Metro Player 2.16.1
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.16.1 · Changed
+- **Splash screen:** now has a background of festive window lights, and the "Metro Player" caption is gone, only the logo in the Santa hat remains.
+
+## Metro Player 2.16
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.16 · New
+- **Winter splash screen:** for one second at launch the Metro Player logo appears wearing a Santa hat, then fades out. It can be turned off in settings ("launch splash").
+
 ## Metro Player 2.15
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

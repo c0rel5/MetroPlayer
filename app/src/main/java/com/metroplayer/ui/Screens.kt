@@ -963,6 +963,11 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             tr("кружок загрузки"), tr("Кружок из точек при загрузке и поиске. Если выключить, он нигде не показывается."),
             store.loadingRing
         ) { store.chooseLoadingRing(!store.loadingRing) }
+        Spacer(Modifier.height(8.dp))
+        SettingToggle(
+            tr("заставка при запуске"), tr("Логотип в новогодней шапке на секунду при открытии приложения."),
+            store.splashOn
+        ) { store.chooseSplashOn(!store.splashOn) }
         Spacer(Modifier.height(20.dp))
 
         MText(tr("ЭКВАЛАЙЗЕР"), 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)

@@ -16,6 +16,8 @@ val EN_STRINGS: Map<String, String> by lazy {
         "подключаюсь…" to "connecting…",
         "нет подключения к Wi-Fi" to "not connected to Wi-Fi",
         "«%s» отключилось" to "“%s” disconnected",
+        "заставка при запуске" to "launch splash",
+        "Логотип в новогодней шапке на секунду при открытии приложения." to "The logo in a Santa hat for a second when the app opens.",
         "ошибка" to "error",
         "не удалось запустить на «%s»: %s" to "couldn’t start on “%s”: %s",
         "не удалось запустить на «%s»" to "couldn’t start on “%s”",

@@ -193,6 +193,15 @@ class Store(context: Context) {
         prefs.edit().putBoolean("loadingRing", v).apply()
     }
 
+    // новогодняя заставка на секунду при запуске
+    var splashOn by mutableStateOf(prefs.getBoolean("splashOn", true))
+        private set
+
+    fun chooseSplashOn(v: Boolean) {
+        splashOn = v
+        prefs.edit().putBoolean("splashOn", v).apply()
+    }
+
     // вести ли журнал прослушиваний (статистика и Daily Mix)
     var statsOn by mutableStateOf(prefs.getBoolean("statsOn", true))
         private set
