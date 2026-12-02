@@ -169,6 +169,7 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
+            .snowflakeBackdrop(c.fg.copy(alpha = 0.07f), store.snowflakes)
             .pointerInput(Unit) { detectTapGestures(onLongPress = { toggleSnow() }) }
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
@@ -275,7 +276,8 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
         CreditRow(tr("платформа"), "Android 8.0+ (API 26)")
         CreditRow(tr("сборка"), "Gradle · GitHub Actions")
 
-        MText("Metro Player v${version}", 14, Modifier.padding(top = 28.dp), color = c.subtle)
+        MText(tr("С праздниками вас"), 26, Modifier.padding(top = 28.dp), color = c.accent)
+        MText("Metro Player v${version}", 14, Modifier.padding(top = 16.dp), color = c.subtle)
         MText(tr("сделано с любовью к музыке"), 14, Modifier.padding(top = 2.dp), color = c.inactive)
 
         // ── Discord-сервер проекта (самый низ экрана): живая плитка с иконкой ──

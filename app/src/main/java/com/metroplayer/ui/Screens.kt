@@ -842,6 +842,7 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
+            .snowflakeBackdrop(c.fg.copy(alpha = 0.07f), store.snowflakes)
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)
@@ -968,6 +969,11 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             tr("заставка при запуске"), tr("Логотип в новогодней шапке на секунду при открытии приложения."),
             store.splashOn
         ) { store.chooseSplashOn(!store.splashOn) }
+        Spacer(Modifier.height(8.dp))
+        SettingToggle(
+            tr("снежинки на фоне"), tr("Тусклые снежинки на экранах «настройки» и «о приложении»."),
+            store.snowflakes
+        ) { store.chooseSnowflakes(!store.snowflakes) }
         Spacer(Modifier.height(20.dp))
 
         MText(tr("ЭКВАЛАЙЗЕР"), 12, Modifier.padding(top = 4.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)

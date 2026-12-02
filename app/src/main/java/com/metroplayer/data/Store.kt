@@ -193,6 +193,15 @@ class Store(context: Context) {
         prefs.edit().putBoolean("loadingRing", v).apply()
     }
 
+    // снежинки на фоне настроек и экрана «о приложении»
+    var snowflakes by mutableStateOf(prefs.getBoolean("snowflakes", true))
+        private set
+
+    fun chooseSnowflakes(v: Boolean) {
+        snowflakes = v
+        prefs.edit().putBoolean("snowflakes", v).apply()
+    }
+
     // новогодняя заставка на секунду при запуске
     var splashOn by mutableStateOf(prefs.getBoolean("splashOn", true))
         private set

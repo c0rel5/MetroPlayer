@@ -1,3 +1,18 @@
+## Metro Player 2.17.1
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.17.1 · Changed
+- **Snowflakes can be turned off:** new "background snowflakes" switch in settings.
+
+## Metro Player 2.17
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.17 · New
+- **Winter backdrop:** large, soft snowflakes behind the settings and About screens. They stay in place while you scroll.
+- **Credits:** a "Happy holidays" greeting (С праздниками вас in Russian).
+
 ## Metro Player 2.16.1
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
