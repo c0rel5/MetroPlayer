@@ -1,3 +1,17 @@
+## Metro Player 2.17.4
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.17.4 · Changed
+- **Snowflakes:** redrawn again to match the reference: straight arms with two pairs of branches and a soft blurred edge.
+
+## Metro Player 2.17.3
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.17.3 · Changed
+- **Snowflakes redrawn:** thick arms with short fir-like branches and soft edges, closer to the OpenVK look.
+
 ## Metro Player 2.17.2
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

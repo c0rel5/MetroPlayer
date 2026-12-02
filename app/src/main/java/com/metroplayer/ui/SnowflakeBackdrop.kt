@@ -2,11 +2,12 @@ package com.metroplayer.ui
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -23,25 +24,33 @@ private val FLAKES = listOf(
     BackdropFlake(0.72f, 0.96f, 0.22f, 30f, 0.85f)
 )
 
+/**
+ * Снежинка как в меню OpenVK: толстые лучи с обрубленными концами, у каждого луча по две пары коротких
+ * веточек «ёлочкой», края мягкие. Все линии — один контур, поэтому в центре прозрачность не складывается.
+ */
 private fun DrawScope.flake(cx: Float, cy: Float, r: Float, rotDeg: Float, color: Color) {
-    val w = r * 0.16f
-    rotate(rotDeg, Offset(cx, cy)) {
-        for (i in 0 until 6) {
-            val ang = Math.toRadians(i * 60.0)
-            val dx = cos(ang).toFloat()
-            val dy = sin(ang).toFloat()
-            drawLine(color, Offset(cx, cy), Offset(cx + dx * r, cy + dy * r), w, StrokeCap.Round)
-            // две пары веточек на каждом луче
-            for (k in listOf(0.55f, 0.82f)) {
-                val bx = cx + dx * r * k
-                val by = cy + dy * r * k
-                val bl = r * (if (k < 0.7f) 0.34f else 0.22f)
-                for (side in listOf(-1, 1)) {
-                    val a2 = ang + side * Math.toRadians(52.0)
-                    drawLine(color, Offset(bx, by), Offset(bx + cos(a2).toFloat() * bl, by + sin(a2).toFloat() * bl), w * 0.8f, StrokeCap.Round)
-                }
+    val path = Path()
+    for (i in 0 until 6) {
+        val ang = Math.toRadians(rotDeg + i * 60.0)
+        val dx = cos(ang).toFloat()
+        val dy = sin(ang).toFloat()
+        path.moveTo(cx, cy)
+        path.lineTo(cx + dx * r, cy + dy * r)
+        for ((k, len) in listOf(0.42f to 0.34f, 0.70f to 0.26f)) {
+            val bx = cx + dx * r * k
+            val by = cy + dy * r * k
+            for (side in listOf(-1, 1)) {
+                val a2 = ang + side * Math.toRadians(45.0)
+                path.moveTo(bx, by)
+                path.lineTo(bx + cos(a2).toFloat() * r * len, by + sin(a2).toFloat() * r * len)
             }
         }
+    }
+    val w = r * 0.12f
+    // мягкий край: слои от широкого и почти прозрачного к узкому и плотному
+    val layers = listOf(1.9f to 0.07f, 1.75f to 0.07f, 1.6f to 0.08f, 1.45f to 0.09f, 1.3f to 0.10f, 1.15f to 0.12f, 1f to 0.30f)
+    for ((m, al) in layers) {
+        drawPath(path, color.copy(alpha = color.alpha * al), style = Stroke(w * m, cap = StrokeCap.Butt, join = StrokeJoin.Round))
     }
 }
 

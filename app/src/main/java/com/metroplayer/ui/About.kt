@@ -169,7 +169,7 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .snowflakeBackdrop(c.fg.copy(alpha = 0.07f), store.snowflakes)
+            .snowflakeBackdrop(c.fg.copy(alpha = 0.2f), store.snowflakes)
             .pointerInput(Unit) { detectTapGestures(onLongPress = { toggleSnow() }) }
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
