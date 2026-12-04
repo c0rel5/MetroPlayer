@@ -533,7 +533,11 @@ fun MetroPivot(
                 }
             }
             val enteredNow = remember(state, page) { { entered } }
-            CompositionLocalProvider(LocalPivotEntered provides enteredNow) { content(page) }
+            // Строки соседних вкладок ждут со сдвигом вправо (pivotFeather) и без обрезки «выглядывали» с краю экрана
+            // точками и обрывками слов. Обрезаем содержимое каждой вкладки по её собственным границам.
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                CompositionLocalProvider(LocalPivotEntered provides enteredNow) { content(page) }
+            }
         }
     }
 }
