@@ -1,3 +1,13 @@
+## Metro Player 2.18
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 2.18 · New
+- **Meet Bemol, the guide cat:** after the setup wizard a black cat with yellow eyes walks you through the player in 8 short steps: home screen, track menus, now playing, lyrics, playing on TV and settings.
+- **Living eyes:** Bemol blinks (sometimes twice), looks around, twitches an ear and changes expression: happy, surprised, sleepy, winking, smug or heart eyes. Tap him to make him react.
+- **Call him back any time:** settings → "player guide with the cat". Skipping the setup wizard also skips the guide.
+- Available in Russian and English, following the phone's language.
+
 ## Metro Player 2.17.4
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

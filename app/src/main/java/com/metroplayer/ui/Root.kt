@@ -77,6 +77,7 @@ fun MetroRoot(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) {
                     PermissionScreen(requestPermission)
                 }
                 if (store.snow && store.setupDone) SnowOverlay(snow)
+                if (store.setupDone && store.guidePending) CatGuide(app) { store.dismissGuide() }
                 if (store.splashOn) SplashOverlay()
             }
         }

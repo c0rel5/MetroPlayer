@@ -1049,6 +1049,7 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
         gifMsg?.let { MText(it, 14, Modifier.padding(top = 10.dp), color = c.accent) }
 
         MetroTextButton(tr("запустить мастер настройки"), null, Modifier.padding(top = 20.dp)) { store.restartSetup() }
+        MetroTextButton(tr("гид по плееру с котом"), null, Modifier.padding(top = 12.dp)) { store.showGuide() }
 
         MText(
             tr("о приложении"), 22,

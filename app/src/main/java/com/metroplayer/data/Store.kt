@@ -38,7 +38,24 @@ class Store(context: Context) {
     fun finishSetup(showHint: Boolean = true) {
         setupDone = true
         tracksHint = showHint
-        prefs.edit().putBoolean("setupDone", true).putBoolean("tracksHint", showHint).apply()
+        // кот-гид появляется после мастера, но не если мастер пропустили кнопкой «пропустить»
+        guidePending = showHint
+        prefs.edit().putBoolean("setupDone", true).putBoolean("tracksHint", showHint)
+            .putBoolean("guidePending", showHint).apply()
+    }
+
+    /** Гид по плееру с котом Бемолем ждёт показа. */
+    var guidePending by mutableStateOf(prefs.getBoolean("guidePending", false))
+        private set
+
+    fun showGuide() {
+        guidePending = true
+        prefs.edit().putBoolean("guidePending", true).apply()
+    }
+
+    fun dismissGuide() {
+        guidePending = false
+        prefs.edit().putBoolean("guidePending", false).apply()
     }
 
     fun dismissTracksHint() {
