@@ -1,12 +1,12 @@
-## Metro Player 2.18
+## Metro Player 2.17.5
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
 
-### 2.18 · New
-- **Meet Bemol, the guide cat:** after the setup wizard a black cat with yellow eyes walks you through the player in 8 short steps: home screen, track menus, now playing, lyrics, playing on TV and settings.
-- **Living eyes:** Bemol blinks (sometimes twice), looks around, twitches an ear and changes expression: happy, surprised, sleepy, winking, smug or heart eyes. Tap him to make him react.
-- **Call him back any time:** settings → "player guide with the cat". Skipping the setup wizard also skips the guide.
-- Available in Russian and English, following the phone's language.
+### 2.17.5 · Fixed
+- **Google Cast delay:** the TV no longer lags behind the player. The TV needs a moment to load a track, so the phone's position used to run ahead of the sound. The app now asks the TV for its real position every couple of seconds and aligns the (muted) phone timeline with it.
+- Faster response to pause, play and track changes while casting: the sync check now runs every 0.2 s instead of every 0.5 s.
+- Quicker track delivery to the TV (larger send buffer, no Nagle delay).
+- The guide cat from 2.18 was taken out.
 
 ## Metro Player 2.17.4
 

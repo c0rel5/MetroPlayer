@@ -296,6 +296,11 @@ class CastController(private val context: Context, private val player: PlayerCon
     private var sentPlaying = false
     private var lastPos = 0L
     private var lastTime = 0L
+    // после перемотки телефона из-за подгонки под телевизор не считаем это ручной перемоткой
+    private var suppressSeekUntil = 0L
+    // после загрузки/перемотки/паузы данные о позиции на телевизоре устаревают: пару секунд им не верим
+    private var driftHoldUntil = 0L
+    private var lastStatusReq = 0L
 
     fun sync(st: PlayerState, posMs: Long) {
         val dev = active ?: return
@@ -304,11 +309,13 @@ class CastController(private val context: Context, private val player: PlayerCon
         if (t.id != sentId) {
             sentId = t.id
             sentPlaying = st.isPlaying
+            driftHoldUntil = now + 3000
             scope.launch { lock.withLock { load(dev, t, posMs, st.isPlaying) } }
         } else {
             if (st.isPlaying != sentPlaying) {
                 sentPlaying = st.isPlaying
                 val playing = st.isPlaying
+                driftHoldUntil = now + 2500
                 scope.launch {
                     lock.withLock {
                         runCatching {
@@ -323,10 +330,39 @@ class CastController(private val context: Context, private val player: PlayerCon
                 }
             }
             val expected = lastPos + if (st.isPlaying) ((now - lastTime) * st.speed).toLong() else 0L
-            if (abs(posMs - expected) > 2500L) scope.launch { lock.withLock { runCatching { seek(dev, posMs) } } }
+            if (now >= suppressSeekUntil && abs(posMs - expected) > 1200L) {
+                driftHoldUntil = now + 3000
+                cv2?.remoteState = ""
+                scope.launch { lock.withLock { runCatching { seek(dev, posMs) } } }
+            }
+            if (dev.isCast && st.isPlaying) followTv(posMs, now)
         }
         lastPos = posMs
         lastTime = now
+    }
+
+    /**
+     * Телевизор начинает играть не сразу (загрузка трека, буфер), а телефон уже ушёл вперёд, поэтому звук на ТВ
+     * отстаёт от того, что показывает плеер. Раз в пару секунд спрашиваем у ТВ настоящую позицию и, если разница
+     * больше полутора секунд, подтягиваем позицию телефона к телевизору (телефон на время трансляции без звука,
+     * поэтому перемотка не слышна, а трек на ТВ не прерывается).
+     */
+    private fun followTv(posMs: Long, now: Long) {
+        val c = cv2 ?: return
+        if (!c.isOpen || now < driftHoldUntil) return
+        if (now - lastStatusReq > 2000L) {
+            lastStatusReq = now
+            scope.launch { runCatching { c.requestStatus() } }
+        }
+        val rp = c.remotePlayingPosMs() ?: return
+        if (now - c.remoteAt > 4500L) return
+        if (abs(rp - posMs) > 1500L) {
+            suppressSeekUntil = now + 2500L
+            driftHoldUntil = now + 2500L
+            lastPos = rp
+            lastTime = now
+            main.post { player.seekTo(rp.coerceAtLeast(0L)) }
+        }
     }
 
     private suspend fun load(dev: CastDevice, t: Track, posMs: Long, playing: Boolean) {
@@ -474,6 +510,8 @@ class CastController(private val context: Context, private val player: PlayerCon
     private fun serve(sock: Socket) {
         sock.use {
         sock.soTimeout = 15000
+        sock.tcpNoDelay = true
+        runCatching { sock.sendBufferSize = 256 * 1024 }
         val input = sock.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val out = sock.getOutputStream()
         val reqLine = input.readLine() ?: return
@@ -529,7 +567,7 @@ class CastController(private val context: Context, private val player: PlayerCon
             val ch = FileInputStream(afd.fileDescriptor).channel
             ch.position(afd.startOffset + start)
             val ins: InputStream = java.nio.channels.Channels.newInputStream(ch)
-            val buf = ByteArray(32 * 1024)
+            val buf = ByteArray(64 * 1024)
             var left = len
             while (left > 0) {
                 val n = ins.read(buf, 0, minOf(buf.size.toLong(), left).toInt())

@@ -55,6 +55,24 @@ class CastV2(
     @Volatile private var loadError: String? = null
     @Volatile private var loading = false
 
+    /** Последнее известное состояние воспроизведения на устройстве: нужно, чтобы выровнять телефон и телевизор. */
+    @Volatile var remoteState: String = ""
+    @Volatile private var remotePosMs = 0L
+    @Volatile var remoteAt = 0L
+    @Volatile private var remoteRate = 1.0
+
+    /** Позиция на телевизоре сейчас, если он играет (по последнему отчёту плюс прошедшее время), иначе null. */
+    fun remotePlayingPosMs(): Long? {
+        if (remoteState != "PLAYING") return null
+        return remotePosMs + ((SystemClock.elapsedRealtime() - remoteAt) * remoteRate).toLong()
+    }
+
+    /** Просит устройство прислать свежий статус (с позицией). */
+    fun requestStatus() {
+        val id = mediaSessionId ?: return
+        send(transportId ?: return, NS_MEDIA, JSONObject().put("type", "GET_STATUS").put("mediaSessionId", id).put("requestId", next()).toString())
+    }
+
     val isOpen get() = !closed && sock != null
 
     fun open() {
@@ -93,6 +111,7 @@ class CastV2(
     fun load(url: String, mime: String, title: String, artist: String, album: String, art: String, posMs: Long, autoplay: Boolean) {
         launch()
         mediaSessionId = null
+        remoteState = ""
         loadError = null
         loading = true
         val meta = JSONObject()
@@ -182,6 +201,14 @@ class CastV2(
                 "MEDIA_STATUS" -> j.optJSONArray("status")?.optJSONObject(0)?.let {
                     if (it.has("mediaSessionId")) mediaSessionId = it.getInt("mediaSessionId")
                     val ps = it.optString("playerState")
+                    if (it.has("currentTime")) {
+                        remotePosMs = (it.getDouble("currentTime") * 1000).toLong()
+                        remoteRate = it.optDouble("playbackRate", 1.0)
+                        remoteAt = SystemClock.elapsedRealtime()
+                        remoteState = ps
+                    } else if (ps.isNotEmpty()) {
+                        remoteState = ps
+                    }
                     val idle = it.optString("idleReason")
                     onEvent(tr("статус: %s%s", ps, if (idle.isNotEmpty()) " (${idle})" else ""))
                     if (idle == "ERROR") reportError(tr("устройство не смогло воспроизвести трек"))

@@ -46,7 +46,7 @@ class MetroApp : Application() {
     private fun startCastSync() {
         scope.launch {
             while (true) {
-                delay(500)
+                delay(200)
                 if (cast.active != null) {
                     try {
                         cast.sync(player.state, player.positionMs())
