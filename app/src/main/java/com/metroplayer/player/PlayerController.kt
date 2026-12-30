@@ -56,6 +56,8 @@ fun Track.toMediaItem(hideArtist: Boolean = false): MediaItem =
         )
         .build()
 
+private const val FADE_STEPS = 20   // по полсекунды: всего 10 секунд
+
 class PlayerController(
     private val context: Context,
     private val repo: MusicRepository,
@@ -69,9 +71,51 @@ class PlayerController(
         private set
 
     private val handler = Handler(Looper.getMainLooper())
+    /** Громкость до начала затухания; меньше нуля — затухание не идёт. */
+    private var fadeFrom = -1f
+    private var fadeSet = 0f
+    private var fadeStep = 0
+
+    private val fadeRunnable = object : Runnable {
+        override fun run() {
+            val c = controller ?: return
+            // громкость поменял кто-то другой (например, началась трансляция на ТВ) — не вмешиваемся
+            if (kotlin.math.abs(c.volume - fadeSet) > 0.02f) {
+                fadeFrom = -1f
+                c.pause()
+                return
+            }
+            fadeStep++
+            if (fadeStep >= FADE_STEPS) {
+                c.pause()
+                stopFade()
+            } else {
+                fadeSet = fadeFrom * (FADE_STEPS - fadeStep) / FADE_STEPS
+                c.volume = fadeSet
+                handler.postDelayed(this, 500L)
+            }
+        }
+    }
+
     private val sleepRunnable = Runnable {
         sleepMinutes = 0
-        controller?.pause()
+        val c = controller
+        if (c != null) {
+            if (c.isPlaying && c.volume > 0f) {
+                fadeFrom = c.volume
+                fadeSet = c.volume
+                fadeStep = 0
+                handler.post(fadeRunnable)
+            } else {
+                c.pause()
+            }
+        }
+    }
+
+    private fun stopFade() {
+        handler.removeCallbacks(fadeRunnable)
+        if (fadeFrom >= 0f) controller?.volume = fadeFrom
+        fadeFrom = -1f
     }
 
     private var controller: MediaController? = null
@@ -186,6 +230,7 @@ class PlayerController(
     }
 
     fun togglePlay() = withController { c ->
+        stopFade()
         if (c.playWhenReady && c.playbackState != Player.STATE_ENDED) {
             c.pause()
         } else {
@@ -247,6 +292,7 @@ class PlayerController(
         val steps = intArrayOf(0, 15, 30, 45, 60)
         val next = steps[(steps.indexOf(sleepMinutes) + 1) % steps.size]
         handler.removeCallbacks(sleepRunnable)
+        stopFade()
         sleepMinutes = next
         if (next > 0) handler.postDelayed(sleepRunnable, next * 60_000L)
     }

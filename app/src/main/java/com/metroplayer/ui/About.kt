@@ -215,15 +215,6 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
 
-        // ── последнее большое обновление ──
-        Column(Modifier.padding(top = 6.dp).fillMaxWidth().skinBg(accentDark).padding(16.dp)) {
-            MText(tr("спасибо!"), 36, color = Color.White, lh = 1.1f)
-            MText(
-                tr("3.0 — последнее большое обновление Metro Player. Спасибо всем, кто слушал, тестировал, писал о багах и предлагал идеи."),
-                16, Modifier.padding(top = 8.dp), color = Color.White
-            )
-        }
-
         // ── акцент ──
         MText(tr("цвет акцента"), 14, Modifier.padding(top = 28.dp), color = c.subtle)
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -273,6 +264,8 @@ fun AboutScreen(app: MetroApp, push: (Screen) -> Unit) {
 
         MText(tr("тестер"), 34, Modifier.padding(top = 28.dp), color = c.accent)
         CreditPerson("meoww", tr("тестирование · aka vanilla"))
+
+        MetroTextButton(tr("благодарности"), null, Modifier.fillMaxWidth().padding(top = 16.dp)) { push(Screen.Thanks) }
 
         MText(tr("разработка"), 34, Modifier.padding(top = 28.dp), color = c.accent)
         CreditRow(tr("язык"), "Kotlin 2.0")

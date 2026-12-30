@@ -46,6 +46,15 @@ class Store(context: Context) {
         prefs.edit().putBoolean("tracksHint", false).apply()
     }
 
+    // прощальный экран финальной версии — один раз
+    var farewellShown by mutableStateOf(prefs.getBoolean("farewellShown", false))
+        private set
+
+    fun dismissFarewell() {
+        farewellShown = true
+        prefs.edit().putBoolean("farewellShown", true).apply()
+    }
+
     // пасхалка: снег
     var snow by mutableStateOf(prefs.getBoolean("snow", false))
         private set
@@ -396,68 +405,6 @@ class Store(context: Context) {
         playlists = playlists.map {
             if (it.id == playlistId) it.copy(trackIds = it.trackIds.filter { t -> t != trackId }) else it
         }
-        savePlaylists()
-    }
-
-    // ---------- Резервная копия ----------
-
-    fun exportSettings(): JSONObject = JSONObject()
-        .put("theme", themeMode).put("skin", skin).put("accent", accent)
-        .put("autoLyrics", autoLyrics).put("lyricsInNotif", lyricsInNotif)
-        .put("lyricsMode", lyricsMode).put("lyricsAnim", lyricsAnim).put("nowMode", nowMode)
-        .put("eqOn", eqOn).put("eqPreset", eqPreset).put("eqGains", eqGains.joinToString(","))
-        .put("showMix", showMixTile).put("showStats", showStatsTile).put("tileIcons", tileIcons)
-        .put("userName", userName).put("greetingOn", greetingOn)
-        .put("loadingRing", loadingRing).put("snowflakes", snowflakes).put("splashOn", splashOn)
-        .put("snow", snow).put("statsOn", statsOn)
-        .put("defaultFormat", defaultFormat).put("quickBar", quickBar)
-
-    /** Применяет настройки из копии; чего в копии нет, остаётся как было. */
-    fun importSettings(o: JSONObject) {
-        setThemeMode(o.optInt("theme", themeMode))
-        chooseSkin(o.optInt("skin", skin).coerceIn(0, 3))
-        setAccent(o.optInt("accent", accent))
-        chooseAutoLyrics(o.optBoolean("autoLyrics", autoLyrics))
-        chooseLyricsInNotif(o.optBoolean("lyricsInNotif", lyricsInNotif))
-        chooseLyricsMode(o.optInt("lyricsMode", lyricsMode))
-        chooseLyricsAnim(o.optInt("lyricsAnim", lyricsAnim))
-        chooseNowMode(o.optInt("nowMode", nowMode))
-        eqOn = o.optBoolean("eqOn", eqOn)
-        eqPreset = o.optString("eqPreset", eqPreset)
-        val gains = o.optString("eqGains", "").split(",").mapNotNull { it.toFloatOrNull() }
-        if (gains.size == EqPresets.labels.size) {
-            eqGains = gains.map { it.coerceIn(-EqPresets.MAX_DB, EqPresets.MAX_DB) }
-        }
-        saveEq()
-        chooseShowMixTile(o.optBoolean("showMix", showMixTile))
-        chooseShowStatsTile(o.optBoolean("showStats", showStatsTile))
-        chooseTileIcons(o.optBoolean("tileIcons", tileIcons))
-        chooseUserName(o.optString("userName", userName))
-        chooseGreetingOn(o.optBoolean("greetingOn", greetingOn))
-        chooseLoadingRing(o.optBoolean("loadingRing", loadingRing))
-        chooseSnowflakes(o.optBoolean("snowflakes", snowflakes))
-        chooseSplashOn(o.optBoolean("splashOn", splashOn))
-        chooseSnow(o.optBoolean("snow", snow))
-        chooseStatsOn(o.optBoolean("statsOn", statsOn))
-        chooseDefaultFormat(o.optString("defaultFormat", defaultFormat))
-        chooseQuickBar(o.optBoolean("quickBar", quickBar))
-    }
-
-    /** Добавляет избранное, историю и плейлисты из копии к тем, что уже есть. */
-    fun mergeLibrary(fav: List<Long>, older: List<Long>, lists: List<Playlist>) {
-        favorites = favorites + fav
-        history = (history + older).distinct().take(100)
-        val merged = LinkedHashMap<Long, Playlist>()
-        playlists.forEach { merged[it.id] = it }
-        lists.forEach { p ->
-            val mine = merged[p.id]
-            merged[p.id] = mine?.copy(trackIds = (mine.trackIds + p.trackIds).distinct()) ?: p
-        }
-        playlists = merged.values.toList()
-        prefs.edit()
-            .putString("fav", favorites.joinToString(","))
-            .putString("history", history.joinToString(","))
-            .apply()
         savePlaylists()
     }
 

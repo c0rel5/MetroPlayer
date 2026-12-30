@@ -1,11 +1,16 @@
-## Metro Player 3.0 · the last big update
+## Metro Player 2.19 — the final update
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.
 
-### 3.0 · New
-- **Year in review:** listening time, plays, top tracks and artists, longest streak and most musical month. The top tracks can be saved as a playlist. Open it from the statistics screen or the home screen menu.
-- **Backup and restore:** **Settings → backup.** Favorites, playlists, history, statistics, lyrics and settings go into one file. Tracks are matched by title, artist and length, so it works on a new phone too. Restoring merges and deletes nothing.
-- **Thank you:** a farewell card on the About screen. Thank you for being with Metro Player.
+### 2.19 · New
+- **Farewell screen.** Shown once on the first launch.
+- **Year in review.** A new tile on the home screen: minutes, plays, top artists and tracks, your most musical month, record day and longest streak. Save the top 25 as a playlist or share a picture (Android 10+; text on older versions).
+- **Thank you.** A screen for our listeners and our tester meoww (menu "···" or *about*).
+- **Random album.** Menu "···" on the home screen.
+- **Gentle sleep timer.** The music now fades out over 10 seconds instead of stopping abruptly.
+- Listening history is kept longer, so last year's review stays complete through January.
+
+This is the final update; there will be no more. Thank you for listening. 💙 — corei5
 
 ## 2.18
 - Google Cast: the phone's volume buttons now control the TV volume while casting (a small "TV volume" toast shows the level).

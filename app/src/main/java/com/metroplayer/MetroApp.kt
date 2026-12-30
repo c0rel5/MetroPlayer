@@ -25,7 +25,7 @@ class MetroApp : Application() {
     lateinit var playLog: PlayLog
     lateinit var cast: CastController
 
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val misses = HashMap<Long, Long>()   // id трека -> когда не нашли (повтор не раньше чем через 30 минут)
     private val inFlight = HashSet<Long>()
 

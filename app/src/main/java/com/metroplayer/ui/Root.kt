@@ -77,7 +77,7 @@ fun MetroRoot(app: MetroApp, granted: Boolean, requestPermission: () -> Unit) {
                     PermissionScreen(requestPermission)
                 }
                 if (store.snow && store.setupDone) SnowOverlay(snow)
-                FarewellOverlay()
+                if (!store.farewellShown) FarewellScreen { store.dismissFarewell() }
                 if (store.splashOn) SplashOverlay()
             }
         }
@@ -201,7 +201,8 @@ private fun ScreenHost(
         Screen.Search -> SearchScreen(app, push)
         Screen.Recent -> TrackListScreen(app, tr("МУЗЫКА"), tr("недавние"), recentTracks(app), push, pop, onAdd)
         Screen.Stats -> StatsScreen(app, push)
-        Screen.Recap -> RecapScreen(app, push)
+        Screen.Year -> YearScreen(app)
+        Screen.Thanks -> ThanksScreen()
         is Screen.Clip -> ClipScreen(app, screen.trackId, screen.startMs)
         Screen.DailyMix -> DailyMixScreen(app, push, pop, onAdd)
         is Screen.ArtistTracks -> TrackListScreen(

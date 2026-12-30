@@ -88,14 +88,6 @@ class PlayLog(context: Context) {
         version++
     }
 
-    /** Объединяет журнал с записями из резервной копии; повторы не задваиваются. */
-    fun merge(otherPlays: List<Play>, otherListens: List<Listen>) {
-        plays = (plays + otherPlays).distinctBy { it.time }.sortedBy { it.time }
-        listens = (listens + otherListens).distinctBy { it.time }.sortedBy { it.time }
-        rewrite()
-        version++
-    }
-
     fun clear() {
         plays = emptyList()
         listens = emptyList()
@@ -117,7 +109,7 @@ class PlayLog(context: Context) {
 
     private companion object {
         const val DAY_MS = 86_400_000L
-        const val KEEP_DAYS = 400L
+        const val KEEP_DAYS = 800L   // чтобы итоги прошлого года были целыми весь январь
     }
 }
 
