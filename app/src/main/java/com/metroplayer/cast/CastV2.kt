@@ -152,7 +152,7 @@ class CastV2(
     }
 
     /** Громкость телевизора (0..1). */
-    fun setVolume(level: Float) {
+    fun sendVolume(level: Float) {
         val v = level.coerceIn(0f, 1f)
         volume = v
         send("receiver-0", NS_RECEIVER, JSONObject().put("type", "SET_VOLUME")

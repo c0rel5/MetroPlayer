@@ -283,7 +283,7 @@ class CastController(
         val cur = c.volume.takeIf { it >= 0f } ?: 0.5f
         val v = (cur + delta).coerceIn(0f, 1f)
         c.volume = v
-        scope.launch { runCatching { c.setVolume(v) } }
+        scope.launch { runCatching { c.sendVolume(v) } }
         return Math.round(v * 100f)
     }
 
