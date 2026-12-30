@@ -88,6 +88,14 @@ class PlayLog(context: Context) {
         version++
     }
 
+    /** Объединяет журнал с записями из резервной копии; повторы не задваиваются. */
+    fun merge(otherPlays: List<Play>, otherListens: List<Listen>) {
+        plays = (plays + otherPlays).distinctBy { it.time }.sortedBy { it.time }
+        listens = (listens + otherListens).distinctBy { it.time }.sortedBy { it.time }
+        rewrite()
+        version++
+    }
+
     fun clear() {
         plays = emptyList()
         listens = emptyList()

@@ -25,7 +25,7 @@ class MetroApp : Application() {
     lateinit var playLog: PlayLog
     lateinit var cast: CastController
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val misses = HashMap<Long, Long>()   // id трека -> когда не нашли (повтор не раньше чем через 30 минут)
     private val inFlight = HashSet<Long>()
 
@@ -36,7 +36,7 @@ class MetroApp : Application() {
         lyrics = LyricsStore(this)
         playLog = PlayLog(this)
         player = PlayerController(this, repo, store)
-        cast = CastController(this, player)
+        cast = CastController(this, player, lyrics)
         startCastSync()
         startAutoLyrics()
         startPlayTracker()

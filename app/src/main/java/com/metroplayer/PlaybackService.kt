@@ -274,10 +274,15 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) {
+            metroApp.cast.shutdown()
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
+        // сервис закрывается: музыка на телевизоре тоже должна остановиться
+        metroApp.cast.shutdown()
         handler.removeCallbacks(tick)
         scope.cancel()
         try {

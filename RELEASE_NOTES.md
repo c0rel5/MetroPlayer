@@ -1,3 +1,17 @@
+## Metro Player 3.0 · the last big update
+
+**Install over your current version, no need to uninstall.** Every build is signed with the same key.
+
+### 3.0 · New
+- **Year in review:** listening time, plays, top tracks and artists, longest streak and most musical month. The top tracks can be saved as a playlist. Open it from the statistics screen or the home screen menu.
+- **Backup and restore:** **Settings → backup.** Favorites, playlists, history, statistics, lyrics and settings go into one file. Tracks are matched by title, artist and length, so it works on a new phone too. Restoring merges and deletes nothing.
+- **Thank you:** a farewell card on the About screen. Thank you for being with Metro Player.
+
+## 2.18
+- Google Cast: the phone's volume buttons now control the TV volume while casting (a small "TV volume" toast shows the level).
+- Google Cast: disconnecting, or closing the app, now stops the music on the TV too.
+- Google Cast: synced lyrics are sent to the TV as captions, so they show on screen in time with the music.
+
 ## Metro Player 2.17.6
 
 **Install over your current version, no need to uninstall.** Every build is signed with the same key.

@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metroplayer.MetroApp
+import com.metroplayer.data.Backup
 import com.metroplayer.data.EqPresets
 import com.metroplayer.data.Stats
 import com.metroplayer.data.Track
@@ -102,6 +103,7 @@ sealed interface Screen {
     data object Search : Screen
     data object Recent : Screen
     data object Stats : Screen
+    data object Recap : Screen
     data object DailyMix : Screen
     data class Clip(val trackId: Long, val startMs: Long) : Screen
     data class ArtistTracks(val name: String) : Screen
@@ -313,6 +315,7 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
         if (!store.showMixTile) add(MenuEntry("daily mix") { push(Screen.DailyMix) })
         if (!store.showStatsTile) add(MenuEntry(tr("статистика")) { push(Screen.Stats) })
         add(MenuEntry(tr("обновить библиотеку")) { scope.launch { repo.load() } })
+        add(MenuEntry(tr("итоги года")) { push(Screen.Recap) })
         add(MenuEntry(tr("настройки")) { push(Screen.Settings) })
         add(MenuEntry(tr("о приложении")) { push(Screen.About) })
     }
@@ -417,7 +420,7 @@ fun HomeScreen(app: MetroApp, push: (Screen) -> Unit) {
 /* ═══════════════════ Списки ═══════════════════ */
 
 @Composable
-private fun ListFrame(
+internal fun ListFrame(
     app: MetroApp,
     caption: String,
     title: String,
@@ -443,7 +446,7 @@ private fun ListFrame(
     }
 }
 
-private fun fmtTotal(ms: Long): String {
+internal fun fmtTotal(ms: Long): String {
     val min = ms / 60_000
     return if (min >= 60) tr("%s ч %s мин", min / 60, min % 60) else tr("%s мин", min)
 }
@@ -839,6 +842,29 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
     }
+    var backupMsg by remember { mutableStateOf<String?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
+    // область приложения, а не экрана: уход из настроек не оборвёт восстановление на середине
+    fun runBackup(action: suspend () -> Backup.Result) {
+        backupBusy = true
+        backupMsg = tr("подождите…")
+        app.scope.launch {
+            val result = try {
+                action()
+            } catch (e: Exception) {
+                Backup.Result(false, tr("что-то пошло не так"))
+            }
+            backupMsg = result.message
+            backupBusy = false
+            android.widget.Toast.makeText(app, result.message, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runBackup { Backup.save(app, uri) }
+    }
+    val backupOpener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runBackup { Backup.restore(app, uri) }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -1047,6 +1073,21 @@ fun SettingsScreen(app: MetroApp, push: (Screen) -> Unit) {
             }
         }
         gifMsg?.let { MText(it, 14, Modifier.padding(top = 10.dp), color = c.accent) }
+
+        MText(tr("РЕЗЕРВНАЯ КОПИЯ"), 12, Modifier.padding(top = 20.dp, bottom = 8.dp), FontWeight.SemiBold, c.accent, spacing = 2f)
+        MText(
+            tr("Избранное, плейлисты, история, статистика, тексты и настройки в одном файле. Музыка и своя гифка не входят. Восстановление ничего не удаляет."),
+            14, Modifier.padding(bottom = 12.dp), color = c.subtle
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetroTextButton(tr("сохранить"), null) {
+                if (!backupBusy) backupSaver.launch("MetroPlayer-backup-${java.time.LocalDate.now()}.json")
+            }
+            MetroTextButton(tr("восстановить"), null) {
+                if (!backupBusy) backupOpener.launch(arrayOf("*/*"))
+            }
+        }
+        backupMsg?.let { MText(it, 14, Modifier.padding(top = 10.dp), color = c.accent) }
 
         MetroTextButton(tr("запустить мастер настройки"), null, Modifier.padding(top = 20.dp)) { store.restartSetup() }
 
@@ -1327,6 +1368,8 @@ fun StatsScreen(app: MetroApp, push: (Screen) -> Unit) {
                 period,
                 pad.padding(bottom = 12.dp)
             ) { period = it }
+
+            MetroTextButton(tr("итоги года"), null, pad.padding(bottom = 16.dp)) { push(Screen.Recap) }
 
             if (empty) {
                 MText(

@@ -66,7 +66,11 @@ data class CastDevice(
  * «играть» с нулевой громкостью — так очередь, тексты, уведомление и таймер сна работают как обычно, а
  * play/pause/перемотка/смена трека повторяются на телевизоре.
  */
-class CastController(private val context: Context, private val player: PlayerController) {
+class CastController(
+    private val context: Context,
+    private val player: PlayerController,
+    private val lyrics: com.metroplayer.data.LyricsStore
+) {
 
     var devices by mutableStateOf<List<CastDevice>>(emptyList())
         private set
@@ -267,6 +271,38 @@ class CastController(private val context: Context, private val player: PlayerCon
         player.setVolume(0f)
     }
 
+    /**
+     * Кнопки громкости телефона управляют громкостью телевизора (Google Cast). Возвращает новую громкость в процентах
+     * или null, если сейчас нечем управлять (нет трансляции или это DLNA-устройство) и кнопки должны работать как обычно.
+     */
+    fun adjustVolume(delta: Float): Int? {
+        val dev = active ?: return null
+        if (!dev.isCast) return null
+        val c = cv2 ?: return null
+        if (!c.isOpen) return null
+        val cur = c.volume.takeIf { it >= 0f } ?: 0.5f
+        val v = (cur + delta).coerceIn(0f, 1f)
+        c.volume = v
+        scope.launch { runCatching { c.setVolume(v) } }
+        return Math.round(v * 100f)
+    }
+
+    /** Остановить музыку на телевизоре при закрытии приложения: ждёт не дольше секунды. */
+    fun shutdown() {
+        val dev = active ?: return
+        active = null
+        sentId = -1L
+        val t = Thread {
+            runCatching {
+                if (dev.isCast) cv2?.stop() else action(dev, "Stop", "<InstanceID>0</InstanceID>")
+            }
+        }
+        t.isDaemon = true
+        t.start()
+        runCatching { t.join(1200) }
+        cv2 = null
+    }
+
     fun disconnect() {
         val dev = active ?: return
         active = null
@@ -386,7 +422,17 @@ class CastController(private val context: Context, private val player: PlayerCon
                     c.open()
                     cv2 = c
                 }
-                c.load(url, mime, t.title, t.artist, t.album, art, posMs, playing)
+                // текст песни показываем на телевизоре субтитрами, если для трека есть текст с метками времени
+                val raw = runCatching { lyrics.load(t.id) }.getOrNull()
+                val withLyrics = raw != null && com.metroplayer.data.LrcParser.parse(raw).let { it.synced && it.lines.isNotEmpty() }
+                val lurl = if (withLyrics) "${base}/l/${token}/${t.id}" else null
+                try {
+                    c.load(url, mime, t.title, t.artist, t.album, art, posMs, playing, lurl)
+                } catch (e: Exception) {
+                    // приёмник не принял дорожку с текстом: пробуем ещё раз без неё, чтобы музыка играла в любом случае
+                    if (lurl == null || !c.isOpen) throw e
+                    c.load(url, mime, t.title, t.artist, t.album, art, posMs, playing, null)
+                }
             }.exceptionOrNull()
             if (err != null) fail(tr("не удалось запустить на «%s»: %s", dev.name, err.message ?: tr("ошибка")))
             return
@@ -532,9 +578,10 @@ class CastController(private val context: Context, private val player: PlayerCon
         }
         val seg = parts[1].substringBefore('?').split('/').filter { it.isNotEmpty() }
         // /t/<токен>/<id> — звук, /a/<токен>/<id> — обложка. Чужие запросы без токена не обслуживаем.
-        if (seg.size != 3 || seg[1] != token || (seg[0] != "t" && seg[0] != "a")) return reply(out, 404, "Not Found")
+        if (seg.size != 3 || seg[1] != token || (seg[0] != "t" && seg[0] != "a" && seg[0] != "l")) return reply(out, 404, "Not Found")
         val id = seg[2].toLongOrNull() ?: return reply(out, 404, "Not Found")
         if (seg[0] == "a") return serveArt(out, method, id)
+        if (seg[0] == "l") return serveLyrics(out, method, id)
 
         val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
         val afd = try { context.contentResolver.openAssetFileDescriptor(uri, "r") } catch (e: Exception) { null }
@@ -578,6 +625,35 @@ class CastController(private val context: Context, private val player: PlayerCon
             out.flush()
         }
         }
+    }
+
+    /** Текст песни как WebVTT: каждая строка показывается от своей метки времени до следующей. */
+    private fun serveLyrics(out: java.io.OutputStream, method: String, id: Long) {
+        val raw = runCatching { kotlinx.coroutines.runBlocking { lyrics.load(id) } }.getOrNull()
+            ?: return reply(out, 404, "Not Found")
+        val parsed = com.metroplayer.data.LrcParser.parse(raw)
+        if (!parsed.synced) return reply(out, 404, "Not Found")
+        val offset = lyrics.offset(id)
+        fun ts(ms: Long): String {
+            val v = ms.coerceAtLeast(0L)
+            return "%02d:%02d:%02d.%03d".format(v / 3_600_000, v / 60_000 % 60, v / 1000 % 60, v % 1000)
+        }
+        val sb = StringBuilder("WEBVTT\n\n")
+        val lines = parsed.lines
+        for (i in lines.indices) {
+            val text = lines[i].text
+            if (text.isBlank()) continue
+            val start = lines[i].timeMs + offset
+            val next = if (i + 1 < lines.size) lines[i + 1].timeMs + offset else start + 6000
+            val end = minOf(next, start + 15_000L).coerceAtLeast(start + 500L)
+            sb.append(ts(start)).append(" --> ").append(ts(end)).append('\n').append(text.trim()).append("\n\n")
+        }
+        val body = sb.toString().toByteArray(Charsets.UTF_8)
+        val h = "HTTP/1.1 200 OK\r\nContent-Type: text/vtt; charset=utf-8\r\nContent-Length: ${body.size}\r\n" +
+            "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        out.write(h.toByteArray(Charsets.ISO_8859_1))
+        if (method != "HEAD") out.write(body)
+        out.flush()
     }
 
     private fun serveArt(out: java.io.OutputStream, method: String, id: Long) {

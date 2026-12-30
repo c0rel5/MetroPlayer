@@ -16,6 +16,8 @@ Live tiles, flat typography, smooth motion, synced lyrics and a built-in equaliz
 
 ---
 
+> **3.0 is the last big update.** Thank you for listening.
+
 ## ✨ Highlights
 
 | | |
@@ -29,6 +31,8 @@ Live tiles, flat typography, smooth motion, synced lyrics and a built-in equaliz
 | 📊 **Statistics and Daily Mix** | Listening time, plays, top tracks and artists, a day-by-day chart and a listening streak. A 30-track *Daily Mix* is built every day from your history. Everything stays on the phone. |
 | 🎬 **Video clips** | Make a 10–30 second vertical video of any song in Metro style: cover tile, live tiles, big title and karaoke lyrics that fill in time with the music. Saved to your gallery and ready to share. |
 | 🔎 **Library tools** | Global search, quick jump by letter (like Windows Phone), format filter (`.flac`, `.mp3`…) with a default format in Settings, favorites, playlists, history. |
+| 🏆 **Year in review** | Listening time, top tracks and artists, longest streak and best month, with one tap to save the top as a playlist. |
+| 💾 **Backup** | Favorites, playlists, history, statistics, lyrics and settings in one file, restorable on another phone. |
 | ⏱ **Playback extras** | Sleep timer, speed 0.75×–2×, shuffle, repeat one / all, queue editing, background playback with a notification and lock-screen controls. |
 
 ## 📲 Install

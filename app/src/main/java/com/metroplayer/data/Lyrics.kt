@@ -84,6 +84,44 @@ class LyricsStore(private val context: Context) {
 
     private fun file(id: Long) = File(dir, "${id}.txt")
 
+    /** Все сохранённые тексты — для резервной копии. */
+    suspend fun exportTexts(): Map<Long, String> = withContext(Dispatchers.IO) {
+        dir.listFiles().orEmpty().mapNotNull { f ->
+            val id = f.name.removeSuffix(".txt").toLongOrNull() ?: return@mapNotNull null
+            try {
+                id to f.readText()
+            } catch (e: Exception) {
+                null
+            }
+        }.toMap()
+    }
+
+    fun exportOffsets(): Map<Long, Long> = offsetPrefs.all.mapNotNull { (k, v) ->
+        val id = k.toLongOrNull()
+        val ms = v as? Long
+        if (id != null && ms != null && ms != 0L) id to ms else null
+    }.toMap()
+
+    /** Добавляет тексты и сдвиги из копии, не затирая то, что уже есть на телефоне. */
+    suspend fun importAll(texts: Map<Long, String>, shifts: Map<Long, Long>) {
+        withContext(Dispatchers.IO) {
+            texts.forEach { (id, text) ->
+                try {
+                    if (!file(id).exists()) file(id).writeText(text)
+                } catch (e: Exception) {
+                    // нет места — пропускаем
+                }
+            }
+        }
+        shifts.forEach { (id, ms) ->
+            if (!offsetPrefs.contains(id.toString())) {
+                offsets[id] = ms
+                offsetPrefs.edit().putLong(id.toString(), ms).apply()
+            }
+        }
+        version++
+    }
+
     suspend fun load(id: Long): String? = withContext(Dispatchers.IO) {
         try {
             file(id).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }

@@ -56,6 +56,9 @@ class CastV2(
     @Volatile private var loading = false
 
     /** Последнее известное состояние воспроизведения на устройстве: нужно, чтобы выровнять телефон и телевизор. */
+    /** Громкость телевизора 0..1 (−1, пока неизвестна). */
+    @Volatile var volume = -1f
+
     @Volatile var remoteState: String = ""
     @Volatile private var remotePosMs = 0L
     @Volatile var remoteAt = 0L
@@ -90,6 +93,8 @@ class CastV2(
         sock = s
         out = s.outputStream
         send("receiver-0", NS_CONNECTION, """{"type":"CONNECT"}""")
+        // сразу узнаём текущую громкость телевизора
+        send("receiver-0", NS_RECEIVER, JSONObject().put("type", "GET_STATUS").put("requestId", next()).toString())
         Thread { readLoop(DataInputStream(s.inputStream)) }.apply { isDaemon = true; name = "cast-v2-read" }.start()
         Thread {
             while (!closed) {
@@ -108,7 +113,7 @@ class CastV2(
         send(transportId!!, NS_CONNECTION, """{"type":"CONNECT"}""")
     }
 
-    fun load(url: String, mime: String, title: String, artist: String, album: String, art: String, posMs: Long, autoplay: Boolean) {
+    fun load(url: String, mime: String, title: String, artist: String, album: String, art: String, posMs: Long, autoplay: Boolean, lyricsUrl: String? = null) {
         launch()
         mediaSessionId = null
         remoteState = ""
@@ -119,18 +124,39 @@ class CastV2(
             .put("title", title).put("artist", artist).put("albumName", album)
             .put("images", JSONArray().put(JSONObject().put("url", art)))
         val media = JSONObject().put("contentId", url).put("streamType", "BUFFERED").put("contentType", mime).put("metadata", meta)
+        if (lyricsUrl != null) {
+            // Текст песни как дорожка субтитров WebVTT: приёмник показывает её на экране телевизора в такт музыке
+            media.put("tracks", JSONArray().put(JSONObject()
+                .put("trackId", 1).put("type", "TEXT").put("trackContentId", lyricsUrl)
+                .put("trackContentType", "text/vtt").put("subtype", "SUBTITLES")
+                .put("language", "und").put("name", "Lyrics")))
+            media.put("textTrackStyle", JSONObject()
+                .put("backgroundColor", "#00000099").put("foregroundColor", "#FFFFFFFF")
+                .put("edgeType", "OUTLINE").put("edgeColor", "#000000FF")
+                .put("fontScale", 1.6).put("fontStyle", "NORMAL").put("fontFamily", "SANS_SERIF")
+                .put("windowType", "NONE"))
+        }
         val msg = JSONObject()
             .put("type", "LOAD").put("requestId", next())
             .put("sessionId", sessionId ?: "")
             .put("media", media)
             .put("autoplay", autoplay)
             .put("currentTime", posMs / 1000.0)
+        if (lyricsUrl != null) msg.put("activeTrackIds", JSONArray().put(1))
         send(transportId!!, NS_MEDIA, msg.toString())
         onEvent(tr("трек отправлен, жду ответ"))
         waitFor(12_000) { mediaSessionId != null || loadError != null }
         loading = false
         loadError?.let { error(it) }
         if (mediaSessionId == null) error(tr("устройство не ответило на загрузку"))
+    }
+
+    /** Громкость телевизора (0..1). */
+    fun setVolume(level: Float) {
+        val v = level.coerceIn(0f, 1f)
+        volume = v
+        send("receiver-0", NS_RECEIVER, JSONObject().put("type", "SET_VOLUME")
+            .put("volume", JSONObject().put("level", v.toDouble())).put("requestId", next()).toString())
     }
 
     fun play() = control("PLAY")
@@ -149,7 +175,12 @@ class CastV2(
     /** Останавливает приёмник на устройстве и закрывает соединение. */
     fun stop() {
         runCatching {
+            val tr = transportId
+            val ms = mediaSessionId
+            if (tr != null && ms != null) send(tr, NS_MEDIA, JSONObject().put("type", "STOP").put("mediaSessionId", ms).put("requestId", next()).toString())
             sessionId?.let { send("receiver-0", NS_RECEIVER, JSONObject().put("type", "STOP").put("sessionId", it).put("requestId", next()).toString()) }
+            // даём команде дойти до телевизора, прежде чем закрывать соединение
+            SystemClock.sleep(300)
         }
         close()
     }
@@ -186,6 +217,9 @@ class CastV2(
             NS_HEARTBEAT -> if (j.optString("type") == "PING") runCatching { send(m.src, NS_HEARTBEAT, """{"type":"PONG"}""") }
             NS_CONNECTION -> if (j.optString("type") == "CLOSE") { closed = true; runCatching { sock?.close() } }
             NS_RECEIVER -> if (j.optString("type") == "RECEIVER_STATUS") {
+                j.optJSONObject("status")?.optJSONObject("volume")?.let { v ->
+                    if (v.has("level")) volume = v.getDouble("level").toFloat()
+                }
                 val apps = j.optJSONObject("status")?.optJSONArray("applications")
                 if (apps != null) {
                     for (i in 0 until apps.length()) {

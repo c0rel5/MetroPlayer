@@ -56,6 +56,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var volToast: android.widget.Toast? = null
+
+    /** Во время трансляции на Google Cast кнопки громкости телефона меняют громкость телевизора. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val app = application as MetroApp
+            if (app.cast.active?.isCast == true) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    val pct = app.cast.adjustVolume(if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP) 0.05f else -0.05f)
+                    if (pct != null) {
+                        volToast?.cancel()
+                        volToast = android.widget.Toast.makeText(this, tr("громкость ТВ: %s%", pct), android.widget.Toast.LENGTH_SHORT)
+                            .also { it.show() }
+                        return true
+                    }
+                } else {
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onResume() {
         super.onResume()
         // скачали/удалили треки, пока приложение было свёрнуто — список обновится сам
